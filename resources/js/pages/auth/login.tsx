@@ -52,7 +52,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
 
     return (
         <AuthLayout
-            title="Halaman Login FC 5"
+            title="Family Care 5 App"
             description="Selamat datang di FC 5 Management Web App"
         >
 
@@ -77,11 +77,6 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                     <div className="grid gap-2">
                         <div className="flex items-center">
                             <Label htmlFor="password">Password</Label>
-                            {canResetPassword && (
-                                <TextLink href={route('password.request')} className="ml-auto text-sm" tabIndex={5}>
-                                    Lupa password?
-                                </TextLink>
-                            )}
                         </div>
                         <Input
                             id="password"
@@ -104,7 +99,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             onClick={() => setData('remember', !data.remember)}
                             tabIndex={3}
                         />
-                        <Label htmlFor="remember">Ingat saya</Label>
+                        <Label htmlFor="remember">Remember Me</Label>
                     </div>
 
                     <Button type="submit" className="mt-2 w-full" tabIndex={4} disabled={processing}>
@@ -139,12 +134,6 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                     </div>
                 </div>
 
-                <div className="text-muted-foreground text-center text-sm">
-                    Belum punya akun?{' '}
-                    <TextLink href={route('register')} tabIndex={5}>
-                        Daftar
-                    </TextLink>
-                </div>
             </form>
 
             {status && <div className="mb-4 text-center text-sm font-medium text-[#047857]">{status}</div>}

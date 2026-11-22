@@ -136,24 +136,20 @@ export default function GuestPortal({
             {/* Top Identity Header */}
             <div className="mb-6 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#1E293B] bg-[#1E293B] font-mono text-sm font-semibold text-white">
-                        FC
-                    </div>
+                    <img
+                        src="/img/logoHM.png"
+                        alt="History Maker Logo"
+                        className="h-9 w-9 rounded-md border border-[#E2E8F0] bg-white object-contain p-0.5"
+                    />
                     <div>
                         <h1 className="font-heading text-lg font-bold tracking-tight text-[#0F172A]">
-                            FC · Suara Anggota
+                            Feedback Page
                         </h1>
                         <p className="font-mono text-xs text-[#64748B]">
-                            Family Care — History Maker · Nervous System Channel
+                            Family Care — History Maker
                         </p>
                     </div>
                 </div>
-                <Link
-                    href="/login"
-                    className="font-mono text-xs font-medium text-[#64748B] underline-offset-4 hover:text-[#1E293B] hover:underline"
-                >
-                    Login Pengurus
-                </Link>
             </div>
 
             {/* ========================================================================= */}
@@ -172,7 +168,7 @@ export default function GuestPortal({
                     <CardHeader>
                         <CardTitle className="text-xl">Masukkan 4-Digit PIN Sesi Acara</CardTitle>
                         <CardDescription>
-                            Masukkan kode 4 angka yang dibagikan oleh pengurus di akhir komsel untuk membuka
+                            Masukkan pin 4 digit yang dibagikan oleh pengurus di akhir FC untuk membuka
                             form evaluasi anonim hari ini.
                         </CardDescription>
                     </CardHeader>
@@ -327,8 +323,8 @@ export default function GuestPortal({
                     {/* Anonymous Feedback Form Card */}
                     <Card>
                         <CardBanner>
-                            <span>FORM EVALUASI ANONIM</span>
-                            <span>WAJIB DIISI DENGAN JUJUR</span>
+                            <span>FEEDBACK FORM</span>
+                            <span>DIHARAPKAN MENGISI FORM DENGAN JUJUR</span>
                         </CardBanner>
 
                         <CardContent className="pt-6">
@@ -398,11 +394,6 @@ export default function GuestPortal({
                                                         <span className="font-heading text-sm font-semibold text-[#0F172A]">
                                                             {cat.label}
                                                         </span>
-                                                        {active && (
-                                                            <span className="font-mono text-[10px] font-semibold text-[#4F46E5] uppercase">
-                                                                DIPILIH
-                                                            </span>
-                                                        )}
                                                     </div>
                                                     <p className="mt-1 text-xs text-[#64748B]">{cat.description}</p>
                                                 </button>
@@ -486,7 +477,7 @@ export default function GuestPortal({
                                                     type="text"
                                                     value={feedbackForm.data.contact_info}
                                                     onChange={(e) => feedbackForm.setData('contact_info', e.target.value)}
-                                                    placeholder="Contoh: 0812-xxxx-xxxx atau @username"
+                                                    placeholder="Contoh: 0812-xxxx-xxxx"
                                                     className="bg-white"
                                                 />
                                                 <InputError message={feedbackForm.errors.contact_info} />
@@ -495,7 +486,7 @@ export default function GuestPortal({
                                             <div className="sm:col-span-2 flex items-center gap-1.5 font-mono text-[11px] text-[#475569]">
                                                 <HeartHandshake className="h-3.5 w-3.5 text-[#4F46E5]" />
                                                 <span>
-                                                    Data kontak ini hanya disimpan pada kartu feedback ini untuk tindak lanjut doa.
+                                                    Data kontak ini hanya disimpan pada kartu feedback untuk tindak lanjut doa.
                                                 </span>
                                             </div>
                                         </div>
@@ -521,8 +512,7 @@ export default function GuestPortal({
                         </CardContent>
 
                         <CardFooter className="justify-between">
-                            <span>DIKELOLA OLEH SIE IT (NERVOUS SYSTEM)</span>
-                            <span>100% ANONYMOUS</span>
+                            <span>Kerahasian Pengirim dijamin 100%</span>
                         </CardFooter>
                     </Card>
                 </div>

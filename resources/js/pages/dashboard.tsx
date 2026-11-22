@@ -7,15 +7,12 @@
  *                 3. User-filterable General Overview KPIs & Recharts Analytics (by Event Type & Timeframe).
  * Key Dependencies: @inertiajs/react, recharts, @/layouts/AuthenticatedLayout, @/components/ui/*
  */
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     CalendarDays,
     CheckCircle2,
-    ExternalLink,
     Filter,
-    KeyRound,
     MessageSquareHeart,
-    RefreshCw,
     Star,
     TrendingUp,
     Users,
@@ -73,7 +70,6 @@ export interface DashboardProps {
  */
 export default function Dashboard({
     cellName = 'Family Care',
-    activePinSession,
     overviewKpis,
     trendSeries = [],
     categoryBreakdown = [],
@@ -81,19 +77,7 @@ export default function Dashboard({
     filters,
     flashStatus,
 }: DashboardProps): React.ReactElement {
-    const [regeneratingPin, setRegeneratingPin] = React.useState<boolean>(false);
 
-    const handleRegeneratePin = (eventId: number): void => {
-        setRegeneratingPin(true);
-        router.post(
-            route('dashboard.events.regenerate-pin', eventId),
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => setRegeneratingPin(false),
-            },
-        );
-    };
 
     const applyOverviewFilters = (overrides: Partial<OverviewDashboardFilters>): void => {
         const next: OverviewDashboardFilters = {
