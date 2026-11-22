@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Authentication Routes (Google OAuth Whitelist + Local Fallback).
- * Domain Context: Provides `/auth/google/redirect` and `/auth/google/callback` via
- *                 `GoogleOAuthController` alongside local password authentication for testing.
+ * Purpose: Production Authentication Routes (Google OAuth Whitelist + Whitelisted Password Login).
+ * Domain Context: Public self-registration (`/register`) is intentionally disabled so only
+ *                 pre-whitelisted FC R&D servants and members (`is_whitelisted = true` and
+ *                 `is_active = true`) can authenticate.
  * Key Dependencies: `GoogleOAuthController`, `AuthenticatedSessionController`.
  */
 
@@ -16,7 +17,6 @@ use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\GoogleOAuthController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,11 +28,7 @@ Route::middleware('guest')->group(function (): void {
     Route::get('auth/google/callback', [GoogleOAuthController::class, 'callback'])
         ->name('auth.google.callback');
 
-    Route::get('register', [RegisteredUserController::class, 'create'])
-        ->name('register');
-
-    Route::post('register', [RegisteredUserController::class, 'store']);
-
+    // Whitelisted Email & Password Login Routes
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 

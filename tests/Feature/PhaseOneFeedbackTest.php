@@ -5,15 +5,15 @@ declare(strict_types=1);
 /**
  * Purpose: Comprehensive Pest PHP Feature Tests for Phase 1 (Anonymous Feedback Engine,
  *          Daily 4-Digit PIN Gate, Quick Session Generator, and Nervous System Analytics Dashboard).
- * Domain Context: Verifies all Phase 1 requirements from Section 6.1:
+ * Domain Context: Verifies all Phase 1 requirements:
  *                 1. Showcase removal (`404` on `/design-system`).
  *                 2. Root `/` redirecting guests to `/login` and authenticated leaders to `/dashboard`.
  *                 3. Guest 4-digit PIN verification (valid PIN, wrong PIN, expired PIN).
  *                 4. 100% Anonymous feedback submission, conditional prayer care fields,
  *                    zero `prayer_care_follow_ups` writes, and zero user/IP tracking.
  *                 5. Authenticated quick event session creation + 4-digit PIN generation +
- *                    `is_reviewed` triage toggling + `cell_id` tenant isolation.
- * Key Dependencies: `DatabaseSeeder`, `GuestFeedbackController`, `FeedbackDashboardController`.
+ *                    `is_reviewed` triage toggling + `cell_id` tenant isolation + account management.
+ * Key Dependencies: `DemoSeeder`, `GuestFeedbackController`, `FeedbackDashboardController`.
  */
 
 use App\Enums\EventStatus;
@@ -25,14 +25,14 @@ use App\Models\Feedback;
 use App\Models\PrayerCareFollowUp;
 use App\Models\Scopes\CellScope;
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 
 beforeEach(function (): void {
     CellScope::setCurrentCellId(null);
 });
 
 it('redirects unauthenticated visitors at / to /login and authenticated leaders at / to /dashboard', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     // Guest visiting / redirects to /login
     $guestResponse = $this->get('/');
@@ -45,7 +45,7 @@ it('redirects unauthenticated visitors at / to /login and authenticated leaders 
 });
 
 it('verifies a valid 4-digit PIN and rejects wrong or expired PINs on /feedback', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     // 1. Valid active PIN (2408 from seeder, valid for 24h)
     $validVerify = $this->post('/feedback/verify-pin', [
@@ -72,7 +72,7 @@ it('verifies a valid 4-digit PIN and rejects wrong or expired PINs on /feedback'
 });
 
 it('stores 100% anonymous feedback with conditional prayer care fields and zero user/IP or prayer_care_follow_ups writes', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     $activeEvent = Event::withoutGlobalScope(CellScope::class)
         ->where('feedback_pin', '2408')
@@ -133,7 +133,7 @@ it('stores 100% anonymous feedback with conditional prayer care fields and zero 
 });
 
 it('allows authenticated leaders to create a quick session with a 24h 4-digit PIN, regenerate PINs, and toggle is_reviewed triage', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     $itLeader = User::query()->where('email', 'it@fcrnd.local')->firstOrFail();
 
@@ -186,7 +186,7 @@ it('allows authenticated leaders to create a quick session with a 24h 4-digit PI
 });
 
 it('enforces Soft Multi-Tenancy (cell_id) isolation on dashboard event PIN regeneration and feedback triage', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     $cellB = Cell::query()->create([
         'name' => 'FC Harvest',
@@ -228,7 +228,7 @@ it('enforces Soft Multi-Tenancy (cell_id) isolation on dashboard event PIN regen
 });
 
 it('renders dedicated /feedback-data and /events pages and supports overview filtering for authenticated leaders', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     $itLeader = User::query()->where('email', 'it@fcrnd.local')->firstOrFail();
 
@@ -270,7 +270,7 @@ it('renders dedicated /feedback-data and /events pages and supports overview fil
 });
 
 it('restricts event deletion strictly to the Brain role and allows Brain & Nervous System to manage accounts', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     $brainUser = User::query()->where('email', 'brain@fcrnd.local')->firstOrFail();
     $itUser = User::query()->where('email', 'it@fcrnd.local')->firstOrFail();

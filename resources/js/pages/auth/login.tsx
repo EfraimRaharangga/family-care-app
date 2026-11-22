@@ -1,16 +1,14 @@
 /**
- * Purpose: FC Member & Servant Login Page (Google OAuth Whitelist + Local Dev Fallback).
+ * Purpose: FC Member & Servant Login Page (Whitelisted Login).
  * Domain Context: Primary authentication gate for Family Care — History Maker,
- *                 styled with the Calm Editorial Neutral design system. Includes quick
- *                 access to the public `/feedback` PIN portal and 1-click local demo fill.
+ *                 styled with the Calm Editorial Neutral design system.
  * Key Dependencies: @inertiajs/react, @/layouts/auth-layout
  */
 import { useForm } from '@inertiajs/react';
-import { KeyRound, LoaderCircle} from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
-import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -28,7 +26,7 @@ interface LoginProps {
     canResetPassword: boolean;
 }
 
-export default function Login({ status, canResetPassword }: LoginProps) {
+export default function Login({ status }: LoginProps) {
     const { data, setData, post, processing, errors, reset } = useForm<Required<LoginForm>>({
         email: '',
         password: '',
@@ -42,20 +40,11 @@ export default function Login({ status, canResetPassword }: LoginProps) {
         });
     };
 
-    const fillDemoAccount = (email: string): void => {
-        setData({
-            email,
-            password: 'password',
-            remember: true,
-        });
-    };
-
     return (
         <AuthLayout
             title="Family Care 5 App"
             description="Selamat datang di FC 5 Management Web App"
         >
-
             <form className="flex flex-col gap-5" onSubmit={submit}>
                 <div className="grid gap-5">
                     <div className="grid gap-2">
@@ -69,7 +58,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             autoComplete="email"
                             value={data.email}
                             onChange={(e) => setData('email', e.target.value)}
-                            placeholder="brain@fcrnd.local"
+                            placeholder="nama@domain.com"
                         />
                         <InputError message={errors.email} />
                     </div>
@@ -107,33 +96,6 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                         Masuk ke Dashboard
                     </Button>
                 </div>
-
-                {/* Quick Demo Fill Helpers for Local Testing */}
-                <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-3">
-                    <div className="mb-2 flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#475569]">
-                        <KeyRound className="h-3.5 w-3.5 text-[#64748B]" />
-                        <span>AKUN DEMO PENGURUS (PASSWORD: password)</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                        <button
-                            type="button"
-                            onClick={() => fillDemoAccount('brain@fcrnd.local')}
-                            className="rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-left font-mono text-[11px] text-[#1E293B] transition-colors hover:border-[#CBD5E1] hover:bg-[#F1F5F9]"
-                        >
-                            <div className="font-semibold">🧠 Leader (Brain)</div>
-                            <div className="text-[10px] text-[#64748B]">brain@fcrnd.local</div>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => fillDemoAccount('it@fcrnd.local')}
-                            className="rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-left font-mono text-[11px] text-[#1E293B] transition-colors hover:border-[#CBD5E1] hover:bg-[#F1F5F9]"
-                        >
-                            <div className="font-semibold">⚡ Sie IT (Nervous)</div>
-                            <div className="text-[10px] text-[#64748B]">it@fcrnd.local</div>
-                        </button>
-                    </div>
-                </div>
-
             </form>
 
             {status && <div className="mb-4 text-center text-sm font-medium text-[#047857]">{status}</div>}

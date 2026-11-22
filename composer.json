@@ -1,15 +1,18 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/react-starter-kit",
+    "name": "history-maker/fc-rnd-app",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "FC R&D (Family Care — History Maker) Community Management, 100% Anonymous Feedback & Financial Stewardship Platform.",
     "keywords": [
+        "family-care",
+        "history-maker",
         "laravel",
-        "framework"
+        "inertia",
+        "react"
     ],
     "license": "MIT",
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^12.0",
         "laravel/socialite": "^5.32",
@@ -54,8 +57,14 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi",
-            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
             "@php artisan migrate --graceful --ansi"
+        ],
+        "build:prod": [
+            "npm run types",
+            "npm run build",
+            "@php artisan config:clear",
+            "@php artisan route:clear",
+            "@php artisan view:clear"
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
@@ -76,6 +85,6 @@
             "php-http/discovery": true
         }
     },
-    "minimum-stability": "dev",
+    "minimum-stability": "stable",
     "prefer-stable": true
 }

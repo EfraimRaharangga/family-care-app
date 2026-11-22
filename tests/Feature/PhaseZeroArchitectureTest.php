@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Pest PHP Feature Tests for Phase 0 Architecture, RBAC, Multi-Tenancy & Showcase Removal.
- * Domain Context: Verifies Enum casting on Eloquent models, `cell_id` tenant scoping,
- *                 Spatie Role/Permission assignments, 100% technical anonymity on `feedbacks`,
- *                 `SoftDeletes` + `LogsActivity` on `transactions`, and removal of `/design-system`.
- * Key Dependencies: `DatabaseSeeder`, `LedgerBalanceService`, `GenerateEventPinAction`.
+ * Purpose: Pest PHP Feature Tests for Phase 0 & Production Hardening Architecture.
+ * Domain Context: Verifies production-clean `DatabaseSeeder` bootstrap (zero fake events/feedbacks/tx),
+ *                 `DemoSeeder` fixtures, Enum casting, `cell_id` tenant scoping, Spatie RBAC,
+ *                 100% technical anonymity on `feedbacks`, `SoftDeletes` + `LogsActivity` on
+ *                 `transactions`, disabled public `/register` (`404`), and `/design-system` removal (`404`).
+ * Key Dependencies: `DatabaseSeeder`, `DemoSeeder`, `LedgerBalanceService`, `GenerateEventPinAction`.
  */
 
 use App\Actions\GenerateEventPinAction;
@@ -18,12 +19,14 @@ use App\Enums\UserTier;
 use App\Enums\VitalOrgan;
 use App\Models\Cell;
 use App\Models\Event;
+use App\Models\Feedback;
 use App\Models\FinanceFund;
 use App\Models\Scopes\CellScope;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\LedgerBalanceService;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Activitylog\Models\Activity;
 
@@ -31,25 +34,25 @@ beforeEach(function (): void {
     CellScope::setCurrentCellId(null);
 });
 
-it('seeds FC cell, whitelisted members across Part and 5 Vital Organs, and 3 virtual funds', function (): void {
+it('bootstraps a production-clean database via DatabaseSeeder with zero demo events, feedbacks, or transactions', function (): void {
     $this->seed(DatabaseSeeder::class);
 
     $cell = Cell::query()->where('slug', 'fc-rnd')->first();
     expect($cell)->not->toBeNull()
         ->and($cell->name)->toBe('FC');
 
+    // Only the initial whitelisted Brain/Admin account is seeded in production
     $users = User::query()->forCell($cell->id)->get();
-    expect($users)->toHaveCount(10);
+    expect($users)->toHaveCount(1);
 
-    // Verify Enum casting on User model
-    $brainUser = User::query()->where('email', 'brain@fcrnd.local')->firstOrFail();
-    expect($brainUser->tier)->toBe(UserTier::Vital)
-        ->and($brainUser->vital_organ)->toBe(VitalOrgan::Brain)
-        ->and($brainUser->hasRole('vital'))->toBeTrue()
-        ->and($brainUser->hasRole('vital:brain'))->toBeTrue()
-        ->and($brainUser->can('prayer_care.manage'))->toBeTrue();
+    $admin = $users->firstOrFail();
+    expect($admin->tier)->toBe(UserTier::Vital)
+        ->and($admin->vital_organ)->toBe(VitalOrgan::Brain)
+        ->and($admin->is_whitelisted)->toBeTrue()
+        ->and($admin->hasRole('vital'))->toBeTrue()
+        ->and($admin->hasRole('vital:brain'))->toBeTrue();
 
-    // Verify all 3 virtual funds exist and cast FundType enum properly
+    // All 3 virtual funds exist at Rp 0.00 starting balance with zero dummy transactions
     $funds = FinanceFund::query()->forCell($cell->id)->get();
     expect($funds)->toHaveCount(3)
         ->and($funds->pluck('type')->all())->toContain(
@@ -57,6 +60,24 @@ it('seeds FC cell, whitelisted members across Part and 5 Vital Organs, and 3 vir
             FundType::Diaconia,
             FundType::SpecialEvent
         );
+
+    foreach ($funds as $fund) {
+        expect((float) $fund->cached_balance)->toBe(0.0);
+    }
+
+    expect(Transaction::withoutGlobalScope(CellScope::class)->count())->toBe(0)
+        ->and(Event::withoutGlobalScope(CellScope::class)->count())->toBe(0)
+        ->and(Feedback::withoutGlobalScope(CellScope::class)->count())->toBe(0);
+});
+
+it('disables public self-registration (/register returns 404) to enforce strict member whitelist', function (): void {
+    $this->get('/register')->assertNotFound();
+    $this->post('/register', [
+        'name' => 'Unauthorized Visitor',
+        'email' => 'visitor@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertNotFound();
 });
 
 it('enforces Soft Multi-Tenancy (cell_id) isolation via CellScope', function (): void {
@@ -103,7 +124,7 @@ it('guarantees 100% technical anonymity on the feedbacks table with zero user_id
 });
 
 it('enforces SoftDeletes and Spatie Activitylog audit trails on financial transactions', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     $cell = Cell::query()->where('slug', 'fc-rnd')->firstOrFail();
     $treasurer = User::query()->where('email', 'treasurer@fcrnd.local')->firstOrFail();
@@ -160,7 +181,7 @@ it('blocks non-whitelisted users from logging in', function (): void {
 });
 
 it('removes the Phase 0 showcase route (/design-system returns 404) and generates 4-digit numeric PINs', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed(DemoSeeder::class);
 
     $pinAction = app(GenerateEventPinAction::class);
     $pin = $pinAction->execute();

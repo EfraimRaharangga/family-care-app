@@ -208,7 +208,7 @@ export default function GuestPortal({
                                     className="h-14 text-center font-mono text-2xl font-bold tracking-[0.5em] text-[#0F172A]"
                                 />
                                 <p className="text-center font-mono text-[11px] text-[#64748B]">
-                                     Masukkan 4 angka PIN sesi hari ini (contoh demo aktif: 2408)
+                                    Masukkan 4 angka PIN sesi komsel yang sedang aktif
                                 </p>
                             </div>
 

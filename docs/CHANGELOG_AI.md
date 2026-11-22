@@ -75,3 +75,18 @@ All architectural setups, schema migrations, design system extractions, and auto
   - `php artisan test`: **41 passed (200 assertions)** in 3.66s (100% pass).
   - `npm run types`: `tsc --noEmit` passed with 0 TypeScript errors.
   - `npm run build`: Vite 6 production build compiled into `public/build/manifest.json` in 8.19s with 0 errors.
+
+## [2026-11-22 19:13] - Production Readiness Hardening & Dev Stack Cleanup
+- **Status:** Completed
+- **Summary:**
+  1. **Authentication & Public Entrypoint Hardening:** Disabled public self-registration (`/register` routes removed from `routes/auth.php`, returning `404`). Stripped the `"AKUN DEMO PENGURUS (PASSWORD: password)"` quick-fill box, `fillDemoAccount` helper, and `/register` signup link from `resources/js/pages/auth/login.tsx`. Removed the `(contoh demo aktif: 2408)` hint from `resources/js/pages/Feedback/GuestPortal.tsx`.
+  2. **Starter-Kit Leftovers & Middleware Cleanup:** Deleted `resources/js/pages/welcome.tsx`, `resources/js/ssr.jsx`, `resources/js/pages/auth/register.tsx`, `app/Http/Controllers/Auth/RegisteredUserController.php`, and `tests/Feature/Auth/RegistrationTest.php`. Removed per-request `Inspiring::quotes()` generation from `app/Http/Middleware/HandleInertiaRequests.php`, `resources/js/types/index.ts`, and `resources/js/layouts/auth/auth-split-layout.tsx`.
+  3. **Production Bootstrap Seeder vs. Sandbox Fixture Seeder:** Refactored `database/seeders/DatabaseSeeder.php` into a 100% production-safe bootstrap seeder (seeding only Spatie RBAC roles & permissions, the `FC R&D` cell tenant, the 3 virtual funds at `Rp 0.00` balance, and the initial whitelisted Brain/Admin account from `INITIAL_ADMIN_*` environment variables, with zero fake `@fcrnd.local` users, zero dummy events, and zero dummy feedbacks). Extracted sample fixtures into `database/seeders/DemoSeeder.php` for automated Pest tests and optional sandbox testing.
+  4. **Laravel Production Security Guards & cPanel Scheduler:** Hardened `app/Providers/AppServiceProvider.php` with `DB::prohibitDestructiveCommands($this->app->isProduction())`, `Model::shouldBeStrict(! $this->app->isProduction())`, and `URL::forceScheme('https')` in production. Configured `routes/console.php` with the single-cron cPanel database queue worker (`queue:work --stop-when-empty --max-time=50 --tries=3`). Updated `composer.json`, `.env.example`, and `.env` for production readiness.
+- **Files Created:** `database/seeders/DemoSeeder.php`
+- **Files Deleted:** `resources/js/pages/welcome.tsx`, `resources/js/ssr.jsx`, `resources/js/pages/auth/register.tsx`, `app/Http/Controllers/Auth/RegisteredUserController.php`, `tests/Feature/Auth/RegistrationTest.php`
+- **Files Modified:** `routes/auth.php`, `routes/console.php`, `app/Providers/AppServiceProvider.php`, `app/Http/Middleware/HandleInertiaRequests.php`, `database/seeders/DatabaseSeeder.php`, `resources/js/types/index.ts`, `resources/js/layouts/auth/auth-split-layout.tsx`, `resources/js/pages/auth/login.tsx`, `resources/js/pages/Feedback/GuestPortal.tsx`, `composer.json`, `.env.example`, `.env`, `tests/Feature/PhaseZeroArchitectureTest.php`, `tests/Feature/PhaseOneFeedbackTest.php`, `README.md`, `docs/CHANGELOG_AI.md`
+- **Verification:**
+  - `npm run types`: `tsc --noEmit` passed with 0 TypeScript errors.
+  - `npm run build`: Vite 6 production build compiled cleanly into `public/build/manifest.json` with 0 errors and zero leftover `welcome` / `register` bundles.
+  - `php artisan test`: **40 passed (198 assertions)** with 100% pass rate.

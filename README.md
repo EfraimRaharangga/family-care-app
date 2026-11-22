@@ -37,8 +37,12 @@ npm install
 cp .env.example .env
 php artisan key:generate
 
-# 3. Run complete incremental migrations (Phases 0–4) & seed FC initial data
-php artisan migrate:fresh --seed
+# 3. Run complete incremental migrations & production bootstrap seeder
+php artisan migrate --force
+php artisan db:seed --force
+
+# (Optional — Local Dev / Sandbox Only) Seed realistic sample members, events & feedbacks
+php artisan db:seed --class=DemoSeeder
 
 # 4. Run TypeScript verification, Vite production build, and Pest PHP tests
 npm run types
