@@ -3,7 +3,7 @@
  * Domain Context: Stewarded by the Nervous System (IT Team).
  *                 Allows cell members to unlock the current session via a daily 4-digit PIN
  *                 (`/feedback?pin=XXXX`), view the locked Event Title/Type/Date, and submit
- *                 anonymous feedback with an optional Pastoral Care follow-up toggle.
+ *                 anonymous feedback with an optional Prayer & Care follow-up toggle.
  * Key Dependencies: @inertiajs/react, @/layouts/GuestFeedbackLayout, @/components/ui/*
  */
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -62,7 +62,7 @@ type SubmitFeedbackForm = {
     rating: number;
     category: FeedbackCategoryValue;
     message: string;
-    needs_pastoral_care: boolean;
+    needs_prayer_care: boolean;
     contact_name: string;
     contact_info: string;
 };
@@ -108,7 +108,7 @@ export default function GuestPortal({
         rating: 5,
         category: categories[0]?.value ?? 'materi',
         message: '',
-        needs_pastoral_care: false,
+        needs_prayer_care: false,
         contact_name: '',
         contact_info: '',
     });
@@ -124,7 +124,7 @@ export default function GuestPortal({
         feedbackForm.post(route('feedback.store'), {
             preserveScroll: true,
             onSuccess: () => {
-                feedbackForm.reset('message', 'needs_pastoral_care', 'contact_name', 'contact_info');
+                feedbackForm.reset('message', 'needs_prayer_care', 'contact_name', 'contact_info');
             },
         });
     };
@@ -420,17 +420,17 @@ export default function GuestPortal({
                                     <InputError message={feedbackForm.errors.message} />
                                 </div>
 
-                                {/* 4. Pastoral Care Toggle & Conditional Contact Inputs */}
+                                {/* 4. Prayer & Care Toggle & Conditional Contact Inputs */}
                                 <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                                     <div className="flex items-start gap-3">
                                         <Checkbox
-                                            id="needs_pastoral_care"
-                                            checked={feedbackForm.data.needs_pastoral_care}
+                                            id="needs_prayer_care"
+                                            checked={feedbackForm.data.needs_prayer_care}
                                             onCheckedChange={(checked) => {
                                                 const isChecked = checked === true;
                                                 feedbackForm.setData((prev) => ({
                                                     ...prev,
-                                                    needs_pastoral_care: isChecked,
+                                                    needs_prayer_care: isChecked,
                                                     contact_name: isChecked ? prev.contact_name : '',
                                                     contact_info: isChecked ? prev.contact_info : '',
                                                 }));
@@ -439,7 +439,7 @@ export default function GuestPortal({
                                         />
                                         <div className="space-y-1">
                                             <Label
-                                                htmlFor="needs_pastoral_care"
+                                                htmlFor="needs_prayer_care"
                                                 className="cursor-pointer text-sm font-semibold text-[#1E293B]"
                                             >
                                                 Saya ingin didoakan atau dihubungi secara personal oleh pengurus
@@ -451,7 +451,7 @@ export default function GuestPortal({
                                         </div>
                                     </div>
 
-                                    {feedbackForm.data.needs_pastoral_care && (
+                                    {feedbackForm.data.needs_prayer_care && (
                                         <div className="mt-4 grid grid-cols-1 gap-3 border-t border-dashed border-[#CBD5E1] pt-4 sm:grid-cols-2">
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="contact_name" className="text-xs font-medium text-[#334155]">

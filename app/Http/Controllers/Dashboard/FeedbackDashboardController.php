@@ -22,6 +22,7 @@ use App\Enums\EventStatus;
 use App\Enums\EventType;
 use App\Enums\FeedbackCategory;
 use App\Enums\UserTier;
+use App\Enums\VitalOrgan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Events\QuickCreateEventSessionRequest;
 use App\Models\Cell;
@@ -129,7 +130,7 @@ class FeedbackDashboardController extends Controller
             ? round((float) (clone $feedbacksQuery)->avg('rating'), 2)
             : 0.0;
         $unreviewedCount = (clone $feedbacksQuery)->where('is_reviewed', false)->count();
-        $pastoralCareCount = (clone $feedbacksQuery)->where('needs_pastoral_care', true)->count();
+        $prayerCareCount = (clone $feedbacksQuery)->where('needs_prayer_care', true)->count();
 
         // General cell metrics (members & virtual funds)
         $totalMembers = User::query()->where('is_active', true)->count();
@@ -185,7 +186,7 @@ class FeedbackDashboardController extends Controller
                 'total_feedbacks' => $totalFeedbacks,
                 'average_rating' => $averageRating,
                 'unreviewed_count' => $unreviewedCount,
-                'pastoral_care_count' => $pastoralCareCount,
+                'prayer_care_count' => $prayerCareCount,
                 'total_funds_balance' => $totalFundsBalance,
             ],
             'trendSeries' => $trendSeries,
@@ -213,7 +214,7 @@ class FeedbackDashboardController extends Controller
         $eventIdFilter = (string) $request->query('event_id', 'all');
         $categoryFilter = (string) $request->query('category', 'all');
         $reviewStatusFilter = (string) $request->query('review_status', 'all');
-        $pastoralOnlyFilter = $request->boolean('pastoral_only');
+        $prayerCareOnlyFilter = $request->boolean('prayer_care_only');
         $searchFilter = trim((string) $request->query('search', ''));
 
         $events = Event::query()
@@ -229,9 +230,9 @@ class FeedbackDashboardController extends Controller
             ? round((float) (clone $allFeedbacksQuery)->avg('rating'), 2)
             : 0.0;
         $unreviewedCount = (clone $allFeedbacksQuery)->where('is_reviewed', false)->count();
-        $pastoralCareRequestsCount = (clone $allFeedbacksQuery)->where('needs_pastoral_care', true)->count();
-        $unreviewedPastoralCount = (clone $allFeedbacksQuery)
-            ->where('needs_pastoral_care', true)
+        $prayerCareRequestsCount = (clone $allFeedbacksQuery)->where('needs_prayer_care', true)->count();
+        $unreviewedPrayerCareCount = (clone $allFeedbacksQuery)
+            ->where('needs_prayer_care', true)
             ->where('is_reviewed', false)
             ->count();
 
@@ -251,8 +252,8 @@ class FeedbackDashboardController extends Controller
             $filteredQuery->where('is_reviewed', true);
         }
 
-        if ($pastoralOnlyFilter) {
-            $filteredQuery->where('needs_pastoral_care', true);
+        if ($prayerCareOnlyFilter) {
+            $filteredQuery->where('needs_prayer_care', true);
         }
 
         if ($searchFilter !== '') {
@@ -265,7 +266,7 @@ class FeedbackDashboardController extends Controller
 
         $feedbacks = $filteredQuery
             ->orderBy('is_reviewed')
-            ->orderByDesc('needs_pastoral_care')
+            ->orderByDesc('needs_prayer_care')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
@@ -279,7 +280,7 @@ class FeedbackDashboardController extends Controller
                 'category' => $feedback->category->value,
                 'category_label' => $feedback->category->label(),
                 'message' => $feedback->message,
-                'needs_pastoral_care' => $feedback->needs_pastoral_care,
+                'needs_prayer_care' => $feedback->needs_prayer_care,
                 'contact_name' => $feedback->contact_name,
                 'contact_info' => $feedback->contact_info,
                 'is_reviewed' => $feedback->is_reviewed,
@@ -312,8 +313,8 @@ class FeedbackDashboardController extends Controller
                 'total_feedbacks' => $totalFeedbacksCount,
                 'average_rating' => $averageSatisfaction,
                 'unreviewed_count' => $unreviewedCount,
-                'pastoral_care_count' => $pastoralCareRequestsCount,
-                'unreviewed_pastoral_count' => $unreviewedPastoralCount,
+                'prayer_care_count' => $prayerCareRequestsCount,
+                'unreviewed_prayer_care_count' => $unreviewedPrayerCareCount,
             ],
             'events' => $eventOptions,
             'categories' => FeedbackCategory::options(),
@@ -322,7 +323,7 @@ class FeedbackDashboardController extends Controller
                 'event_id' => $eventIdFilter,
                 'category' => $categoryFilter,
                 'review_status' => $reviewStatusFilter,
-                'pastoral_only' => $pastoralOnlyFilter,
+                'prayer_care_only' => $prayerCareOnlyFilter,
                 'search' => $searchFilter,
             ],
             'flashStatus' => $request->session()->get('status'),
@@ -488,6 +489,29 @@ class FeedbackDashboardController extends Controller
         return redirect()
             ->back()
             ->with('status', "PIN untuk \"{$event->title}\" telah dinonaktifkan (expired).");
+    }
+
+    // =========================================================================
+    // 7. DELETE EVENT (`DELETE /events/{event}` — Brain Only)
+    // =========================================================================
+
+    /**
+     * Delete an Event session (restricted strictly to the Brain / Cell Leader role).
+     */
+    public function destroyEvent(Request $request, Event $event): RedirectResponse
+    {
+        abort_unless(
+            $request->user()?->vital_organ === VitalOrgan::Brain,
+            403,
+            'Hanya Brain (Cell Leader) yang berwenang menghapus sesi acara.'
+        );
+
+        $title = $event->title;
+        $event->delete();
+
+        return redirect()
+            ->route('events.index')
+            ->with('status', "Sesi acara \"{$title}\" beserta data feedback terkait telah dihapus.");
     }
 
     // =========================================================================

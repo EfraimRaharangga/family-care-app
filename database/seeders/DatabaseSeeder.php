@@ -27,7 +27,7 @@ use App\Models\EventAttendance;
 use App\Models\EventRoster;
 use App\Models\Feedback;
 use App\Models\FinanceFund;
-use App\Models\PastoralFollowUp;
+use App\Models\PrayerCareFollowUp;
 use App\Models\Scopes\CellScope;
 use App\Models\User;
 use App\Services\LedgerBalanceService;
@@ -407,7 +407,7 @@ class DatabaseSeeder extends Seeder
                     'rating' => 4,
                     'category' => FeedbackCategory::Materi,
                     'message' => 'Pembahasan latar belakang sejarah Elia sangat membuka wawasan, diskusi kelompok berjalan hidup.',
-                    'needs_pastoral_care' => false,
+                    'needs_prayer_care' => false,
                     'contact_name' => null,
                     'contact_info' => null,
                     'is_reviewed' => true,
@@ -417,7 +417,7 @@ class DatabaseSeeder extends Seeder
                     'rating' => 5,
                     'category' => FeedbackCategory::Hospitality,
                     'message' => 'Suasana ruang R&D sangat nyaman dan sambutan tim Hands & Feet hangat sekali.',
-                    'needs_pastoral_care' => false,
+                    'needs_prayer_care' => false,
                     'contact_name' => null,
                     'contact_info' => null,
                     'is_reviewed' => true,
@@ -427,7 +427,7 @@ class DatabaseSeeder extends Seeder
                     'rating' => 5,
                     'category' => FeedbackCategory::Materi,
                     'message' => 'Topik Tend Maker sangat relevan dengan pergumulan skripsi dan magang kami saat ini.',
-                    'needs_pastoral_care' => true,
+                    'needs_prayer_care' => true,
                     'contact_name' => 'Raka (Anggota Baru)',
                     'contact_info' => 'WA: 0812-9988-7766',
                     'is_reviewed' => true,
@@ -437,7 +437,7 @@ class DatabaseSeeder extends Seeder
                     'rating' => 4,
                     'category' => FeedbackCategory::AcaraGames,
                     'message' => 'Games pembuka seru dan mencairkan suasana, namun transisi ke sesi sharing bisa sedikit dipercepat.',
-                    'needs_pastoral_care' => false,
+                    'needs_prayer_care' => false,
                     'contact_name' => null,
                     'contact_info' => null,
                     'is_reviewed' => true,
@@ -447,7 +447,7 @@ class DatabaseSeeder extends Seeder
                     'rating' => 5,
                     'category' => FeedbackCategory::Materi,
                     'message' => 'Alur 90 menit sangat tepat waktu dan pembagian 5 organ tubuh Kristus membuat setiap anggota merasa punya peran.',
-                    'needs_pastoral_care' => false,
+                    'needs_prayer_care' => false,
                     'contact_name' => null,
                     'contact_info' => null,
                     'is_reviewed' => false,
@@ -457,7 +457,7 @@ class DatabaseSeeder extends Seeder
                     'rating' => 5,
                     'category' => FeedbackCategory::Hospitality,
                     'message' => 'Terima kasih untuk sambutan hangat malam ini. Saya ingin didoakan untuk pemulihan kesehatan orang tua minggu ini.',
-                    'needs_pastoral_care' => true,
+                    'needs_prayer_care' => true,
                     'contact_name' => 'Tasya',
                     'contact_info' => 'IG: @tasyaputri / WA: 0813-4455-6677',
                     'is_reviewed' => false,
@@ -467,7 +467,7 @@ class DatabaseSeeder extends Seeder
                     'rating' => 4,
                     'category' => FeedbackCategory::Lainnya,
                     'message' => 'Usul agar lirik lagu worship juga dibagikan lewat grup WA sebelum acara dimulai.',
-                    'needs_pastoral_care' => false,
+                    'needs_prayer_care' => false,
                     'contact_name' => null,
                     'contact_info' => null,
                     'is_reviewed' => false,
@@ -498,8 +498,8 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        if ($fcRndCell->pastoralFollowUps()->count() === 0 && isset($partUsers[3])) {
-            PastoralFollowUp::query()->create([
+        if ($fcRndCell->prayerCareFollowUps()->count() === 0 && isset($partUsers[3])) {
+            PrayerCareFollowUp::query()->create([
                 'cell_id' => $fcRndCell->id,
                 'member_id' => $partUsers[3]->id,
                 'assigned_to' => $hospitalityUser->id,

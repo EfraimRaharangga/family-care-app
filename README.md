@@ -11,7 +11,7 @@ Built with **Laravel** (PHP 8.3+), **React 19**, **Inertia.js v2**, **TypeScript
 
 1. **`Part` (Cell Member):** Members experiencing authentic family care, participating in weekly 90-minute gatherings, and contributing honest anonymous feedback.
 2. **`Vital` (Core Servant):** Members actively stewarding one of the **5 Vital Organs** (`App\Enums\VitalOrgan`), mapped directly to Spatie RBAC roles & permissions:
-   - 🧠 **Brain (`vital:brain` — Leader):** Vision, teaching, & pastoral care.
+   - 🧠 **Brain (`vital:brain` — Leader):** Vision, teaching, & family care.
    - 🫁 **Lungs (`vital:lungs` — Event Team):** Managing the rhythm and flow of the event to keep everything on schedule (`90-minute run sheet`).
    - 🤲 **Hands & Feet (`vital:hands_and_feet` — Hospitality Team):** Welcoming newcomers and reaching out to those who are absent (`ShepherdRadarService`).
    - 🫀 **Vascular System (`vital:vascular_system` — Treasurer):** Managing virtual funds (*Kas Rutin*, *Dana Diakonia & Kado*, *Dana Acara Khusus*) and allocating gifts/diaconate support with `SoftDeletes` and Spatie `LogsActivity`.

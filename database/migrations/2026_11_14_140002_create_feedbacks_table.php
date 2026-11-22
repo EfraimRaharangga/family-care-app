@@ -8,8 +8,8 @@ declare(strict_types=1);
  *                 CRITICAL ARCHITECTURAL GUARDRAIL: Intentionally omits `user_id`,
  *                 `ip_address`, `user_agent`, and browser fingerprints to guarantee
  *                 100% technical anonymity for cell members submitting honest reflections.
- *                 Optional pastoral care contact fields (`contact_name`, `contact_info`)
- *                 are stored ONLY when a member explicitly checks `needs_pastoral_care`.
+ *                 Optional prayer care contact fields (`contact_name`, `contact_info`)
+ *                 are stored ONLY when a member explicitly checks `needs_prayer_care`.
  * Key Dependencies: `cells` table, `events` table, `App\Enums\FeedbackCategory`.
  */
 
@@ -33,7 +33,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('rating'); // 1 to 5 satisfaction score
             $table->string('category', 48)->default(FeedbackCategory::Materi->value)->index();
             $table->text('message');
-            $table->boolean('needs_pastoral_care')->default(false)->index();
+            $table->boolean('needs_prayer_care')->default(false)->index();
             $table->string('contact_name', 120)->nullable();
             $table->string('contact_info', 160)->nullable();
             $table->boolean('is_reviewed')->default(false)->index();

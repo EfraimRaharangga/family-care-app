@@ -67,7 +67,7 @@ enum VitalOrgan: string
     public function description(): string
     {
         return match ($this) {
-            self::Brain => 'Vision, teaching, & pastoral care.',
+            self::Brain => 'Vision, teaching, & family care.',
             self::Lungs => 'Managing the rhythm and flow of the event to keep everything on schedule (90-minute run sheet).',
             self::HandsAndFeet => 'Welcoming newcomers and reaching out to those who are absent.',
             self::VascularSystem => 'Managing funds and allocating gifts/diaconate support.',
@@ -96,8 +96,8 @@ enum VitalOrgan: string
                 'members.manage',
                 'events.view',
                 'events.manage',
-                'pastoral.view',
-                'pastoral.manage',
+                'prayer_care.view',
+                'prayer_care.manage',
                 'finance.view',
                 'feedback.view_analytics',
             ],
@@ -109,8 +109,8 @@ enum VitalOrgan: string
             self::HandsAndFeet => [
                 'members.view',
                 'attendance.manage',
-                'pastoral.view',
-                'pastoral.manage',
+                'prayer_care.view',
+                'prayer_care.manage',
             ],
             self::VascularSystem => [
                 'finance.view',

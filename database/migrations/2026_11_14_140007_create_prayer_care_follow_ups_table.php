@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Creates the `pastoral_follow_ups` table for member care and absentee outreach.
+ * Purpose: Creates the `prayer_care_follow_ups` table for member care and absentee outreach.
  * Domain Context: Coordinated between Brain (Leader) and Hands & Feet (Hospitality Team)
  *                 to ensure no FC member falls through the cracks when absent or in need.
  * Key Dependencies: `cells` table, `users` table, `events` table.
@@ -20,7 +20,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('pastoral_follow_ups', function (Blueprint $table): void {
+        Schema::create('prayer_care_follow_ups', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('cell_id')->constrained('cells')->cascadeOnDelete();
             $table->foreignId('member_id')->constrained('users')->cascadeOnDelete();
@@ -40,6 +40,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('pastoral_follow_ups');
+        Schema::dropIfExists('prayer_care_follow_ups');
     }
 };

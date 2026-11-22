@@ -9,8 +9,8 @@ declare(strict_types=1);
  *                 1. Showcase removal (`404` on `/design-system`).
  *                 2. Root `/` redirecting guests to `/login` and authenticated leaders to `/dashboard`.
  *                 3. Guest 4-digit PIN verification (valid PIN, wrong PIN, expired PIN).
- *                 4. 100% Anonymous feedback submission, conditional pastoral care fields,
- *                    zero `pastoral_follow_ups` writes, and zero user/IP tracking.
+ *                 4. 100% Anonymous feedback submission, conditional prayer care fields,
+ *                    zero `prayer_care_follow_ups` writes, and zero user/IP tracking.
  *                 5. Authenticated quick event session creation + 4-digit PIN generation +
  *                    `is_reviewed` triage toggling + `cell_id` tenant isolation.
  * Key Dependencies: `DatabaseSeeder`, `GuestFeedbackController`, `FeedbackDashboardController`.
@@ -22,7 +22,7 @@ use App\Enums\FeedbackCategory;
 use App\Models\Cell;
 use App\Models\Event;
 use App\Models\Feedback;
-use App\Models\PastoralFollowUp;
+use App\Models\PrayerCareFollowUp;
 use App\Models\Scopes\CellScope;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -71,63 +71,63 @@ it('verifies a valid 4-digit PIN and rejects wrong or expired PINs on /feedback'
     $expiredVerify->assertSessionHasErrors('pin');
 });
 
-it('stores 100% anonymous feedback with conditional pastoral care fields and zero user/IP or pastoral_follow_ups writes', function (): void {
+it('stores 100% anonymous feedback with conditional prayer care fields and zero user/IP or prayer_care_follow_ups writes', function (): void {
     $this->seed(DatabaseSeeder::class);
 
     $activeEvent = Event::withoutGlobalScope(CellScope::class)
         ->where('feedback_pin', '2408')
         ->firstOrFail();
 
-    $initialFollowUpsCount = PastoralFollowUp::withoutGlobalScope(CellScope::class)->count();
+    $initialFollowUpsCount = PrayerCareFollowUp::withoutGlobalScope(CellScope::class)->count();
 
-    // Case A: Feedback WITH needs_pastoral_care = true
-    $responseWithPastoral = $this->post('/feedback', [
+    // Case A: Feedback WITH needs_prayer_care = true
+    $responseWithPrayerCare = $this->post('/feedback', [
         'pin' => '2408',
         'rating' => 5,
         'category' => FeedbackCategory::Hospitality->value,
         'message' => 'Suasana komsel malam ini sangat hangat. Mohon dukungan doa untuk wawancara kerja minggu depan.',
-        'needs_pastoral_care' => true,
+        'needs_prayer_care' => true,
         'contact_name' => 'Jonathan',
         'contact_info' => 'WA: 0812-3344-5566',
     ]);
 
-    $responseWithPastoral->assertRedirect(route('feedback.index', ['pin' => '2408', 'submitted' => 1]));
+    $responseWithPrayerCare->assertRedirect(route('feedback.index', ['pin' => '2408', 'submitted' => 1]));
 
-    $savedPastoralFeedback = Feedback::withoutGlobalScope(CellScope::class)
+    $savedPrayerCareFeedback = Feedback::withoutGlobalScope(CellScope::class)
         ->where('event_id', $activeEvent->id)
         ->where('contact_name', 'Jonathan')
         ->first();
 
-    expect($savedPastoralFeedback)->not->toBeNull()
-        ->and($savedPastoralFeedback->cell_id)->toBe($activeEvent->cell_id)
-        ->and($savedPastoralFeedback->rating)->toBe(5)
-        ->and($savedPastoralFeedback->category)->toBe(FeedbackCategory::Hospitality)
-        ->and($savedPastoralFeedback->needs_pastoral_care)->toBeTrue()
-        ->and($savedPastoralFeedback->contact_info)->toBe('WA: 0812-3344-5566')
-        ->and($savedPastoralFeedback->is_reviewed)->toBeFalse();
+    expect($savedPrayerCareFeedback)->not->toBeNull()
+        ->and($savedPrayerCareFeedback->cell_id)->toBe($activeEvent->cell_id)
+        ->and($savedPrayerCareFeedback->rating)->toBe(5)
+        ->and($savedPrayerCareFeedback->category)->toBe(FeedbackCategory::Hospitality)
+        ->and($savedPrayerCareFeedback->needs_prayer_care)->toBeTrue()
+        ->and($savedPrayerCareFeedback->contact_info)->toBe('WA: 0812-3344-5566')
+        ->and($savedPrayerCareFeedback->is_reviewed)->toBeFalse();
 
-    // Scope boundary check: MUST NOT create records in pastoral_follow_ups in Phase 1
-    expect(PastoralFollowUp::withoutGlobalScope(CellScope::class)->count())->toBe($initialFollowUpsCount);
+    // Scope boundary check: MUST NOT create records in prayer_care_follow_ups in Phase 1
+    expect(PrayerCareFollowUp::withoutGlobalScope(CellScope::class)->count())->toBe($initialFollowUpsCount);
 
-    // Case B: Feedback WITH needs_pastoral_care = false (must strip contact_name & contact_info even if passed)
-    $responseWithoutPastoral = $this->post('/feedback', [
+    // Case B: Feedback WITH needs_prayer_care = false (must strip contact_name & contact_info even if passed)
+    $responseWithoutPrayerCare = $this->post('/feedback', [
         'pin' => '2408',
         'rating' => 4,
         'category' => FeedbackCategory::AcaraGames->value,
         'message' => 'Icebreaker sangat seru, waktu 90 menit terasa pas.',
-        'needs_pastoral_care' => false,
+        'needs_prayer_care' => false,
         'contact_name' => 'Should Be Stripped',
         'contact_info' => 'Should Be Stripped',
     ]);
 
-    $responseWithoutPastoral->assertRedirect(route('feedback.index', ['pin' => '2408', 'submitted' => 1]));
+    $responseWithoutPrayerCare->assertRedirect(route('feedback.index', ['pin' => '2408', 'submitted' => 1]));
 
     $savedAnonymousFeedback = Feedback::withoutGlobalScope(CellScope::class)
         ->where('event_id', $activeEvent->id)
         ->where('message', 'Icebreaker sangat seru, waktu 90 menit terasa pas.')
         ->firstOrFail();
 
-    expect($savedAnonymousFeedback->needs_pastoral_care)->toBeFalse()
+    expect($savedAnonymousFeedback->needs_prayer_care)->toBeFalse()
         ->and($savedAnonymousFeedback->contact_name)->toBeNull()
         ->and($savedAnonymousFeedback->contact_info)->toBeNull();
 });
@@ -211,7 +211,7 @@ it('enforces Soft Multi-Tenancy (cell_id) isolation on dashboard event PIN regen
         'rating' => 5,
         'category' => FeedbackCategory::Materi,
         'message' => 'Feedback milik komsel lain.',
-        'needs_pastoral_care' => false,
+        'needs_prayer_care' => false,
         'is_reviewed' => false,
     ]);
 
@@ -267,4 +267,56 @@ it('renders dedicated /feedback-data and /events pages and supports overview fil
         ->assertRedirect('/events');
 
     expect($activeEvent->fresh()->isPinActive())->toBeFalse();
+});
+
+it('restricts event deletion strictly to the Brain role and allows Brain & Nervous System to manage accounts', function (): void {
+    $this->seed(DatabaseSeeder::class);
+
+    $brainUser = User::query()->where('email', 'brain@fcrnd.local')->firstOrFail();
+    $itUser = User::query()->where('email', 'it@fcrnd.local')->firstOrFail();
+    $lungsUser = User::query()->where('email', 'lungs@fcrnd.local')->firstOrFail();
+
+    $event = Event::withoutGlobalScope(CellScope::class)->firstOrFail();
+
+    // Non-Brain cannot delete events
+    $this->actingAs($itUser)->delete("/events/{$event->id}")->assertForbidden();
+    $this->actingAs($lungsUser)->delete("/events/{$event->id}")->assertForbidden();
+
+    // Brain can delete events
+    $this->actingAs($brainUser)
+        ->delete("/events/{$event->id}")
+        ->assertRedirect(route('events.index'));
+    expect(Event::withoutGlobalScope(CellScope::class)->find($event->id))->toBeNull();
+
+    // Account management: Non-Brain/Non-IT receives 403
+    $this->actingAs($lungsUser)->get('/accounts')->assertForbidden();
+
+    // Brain and Nervous System can view and manage accounts
+    $this->actingAs($brainUser)->get('/accounts')->assertOk();
+    $this->actingAs($itUser)->get('/accounts')->assertOk();
+
+    $this->actingAs($itUser)->post('/accounts', [
+        'name' => 'New Servant Test',
+        'email' => 'newservant@fcrnd.local',
+        'password' => 'Password123!',
+        'phone' => '081200001111',
+        'tier' => 'vital',
+        'vital_organ' => 'lungs',
+        'is_whitelisted' => true,
+        'is_active' => true,
+    ])->assertRedirect(route('accounts.index'));
+
+    $createdAccount = User::query()->where('email', 'newservant@fcrnd.local')->firstOrFail();
+    expect($createdAccount->hasRole('vital:lungs'))->toBeTrue();
+
+    // Self-deletion is blocked
+    $this->actingAs($itUser)
+        ->delete("/accounts/{$itUser->id}")
+        ->assertSessionHasErrors('account');
+
+    // Deleting another account succeeds
+    $this->actingAs($brainUser)
+        ->delete("/accounts/{$createdAccount->id}")
+        ->assertRedirect(route('accounts.index'));
+    expect(User::query()->find($createdAccount->id))->toBeNull();
 });

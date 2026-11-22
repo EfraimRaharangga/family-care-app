@@ -33,7 +33,7 @@ export function TierBadge({ tier, className }: TierBadgeProps): React.ReactEleme
             )}
         >
             <span className={cn('inline-block h-1.5 w-1.5 rounded-full', isVital ? 'bg-[#4F46E5]' : 'bg-[#64748B]')} />
-            {isVital ? 'VITAL · CORE SERVANT' : 'PART · MEMBER'}
+            {isVital ? 'VITAL' : 'PART'}
         </span>
     );
 }

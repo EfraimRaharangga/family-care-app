@@ -250,7 +250,7 @@ export default function Dashboard({
                                 </span>
                             </div>
                             <p className="mt-1 text-xs text-[#64748B]">
-                                {overviewKpis.unreviewed_count} belum dibahas · {overviewKpis.pastoral_care_count} pastoral
+                                {overviewKpis.unreviewed_count} belum dibahas · {overviewKpis.prayer_care_count} prayer care
                             </p>
                         </CardContent>
                     </Card>

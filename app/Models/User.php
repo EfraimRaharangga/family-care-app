@@ -125,13 +125,13 @@ class User extends Authenticatable
     }
 
     /**
-     * Pastoral follow-ups where this user is the cared-for member.
+     * Prayer care follow-ups where this user is the cared-for member.
      *
-     * @return HasMany<PastoralFollowUp, $this>
+     * @return HasMany<PrayerCareFollowUp, $this>
      */
-    public function pastoralFollowUps(): HasMany
+    public function prayerCareFollowUps(): HasMany
     {
-        return $this->hasMany(PastoralFollowUp::class, 'member_id');
+        return $this->hasMany(PrayerCareFollowUp::class, 'member_id');
     }
 
     // =========================================================================

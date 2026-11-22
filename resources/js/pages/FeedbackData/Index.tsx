@@ -1,7 +1,7 @@
 /**
  * Purpose: Dedicated Feedback Data Page (`/feedback-data`) for FC Leaders & Nervous System.
  * Domain Context: Displays anonymous member feedback with multi-dimensional filtering (event,
- *                 category, evaluation status, pastoral care toggle, keyword search), 1-click
+ *                 category, evaluation status, prayer care toggle, keyword search), 1-click
  *                 evaluation status toggle, and a Card/Table view mode toggle.
  * Key Dependencies: @inertiajs/react, @/layouts/AuthenticatedLayout, @/components/shared/ViewModeToggle
  */
@@ -68,10 +68,10 @@ export default function FeedbackDataIndex({
             event_id: overrides.event_id ?? filters?.event_id ?? 'all',
             category: overrides.category ?? filters?.category ?? 'all',
             review_status: overrides.review_status ?? filters?.review_status ?? 'all',
-            pastoral_only:
-                overrides.pastoral_only !== undefined
-                    ? overrides.pastoral_only
-                    : (filters?.pastoral_only ?? false),
+            prayer_care_only:
+                overrides.prayer_care_only !== undefined
+                    ? overrides.prayer_care_only
+                    : (filters?.prayer_care_only ?? false),
             search: overrides.search !== undefined ? overrides.search : searchInput,
         };
 
@@ -82,7 +82,7 @@ export default function FeedbackDataIndex({
                 category: nextFilters.category === 'all' ? undefined : nextFilters.category,
                 review_status:
                     nextFilters.review_status === 'all' ? undefined : nextFilters.review_status,
-                pastoral_only: nextFilters.pastoral_only ? '1' : undefined,
+                prayer_care_only: nextFilters.prayer_care_only ? '1' : undefined,
                 search: nextFilters.search.trim() !== '' ? nextFilters.search.trim() : undefined,
             },
             {
@@ -109,7 +109,7 @@ export default function FeedbackDataIndex({
         filters?.event_id !== 'all' ||
         filters?.category !== 'all' ||
         filters?.review_status !== 'all' ||
-        filters?.pastoral_only ||
+        filters?.prayer_care_only ||
         (filters?.search ?? '') !== '';
 
     return (
@@ -240,16 +240,16 @@ export default function FeedbackDataIndex({
                             <button
                                 type="button"
                                 onClick={() =>
-                                    applyFilters({ pastoral_only: !filters?.pastoral_only })
+                                    applyFilters({ prayer_care_only: !filters?.prayer_care_only })
                                 }
                                 className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 font-mono text-xs font-medium transition-colors ${
-                                    filters?.pastoral_only
+                                    filters?.prayer_care_only
                                         ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#4338CA]'
                                         : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]'
                                 }`}
                             >
                                 <HeartHandshake className="h-3.5 w-3.5" />
-                                <span>Hanya yang Butuh Pastoral Care ({kpis.pastoral_care_count})</span>
+                                <span>Hanya yang Butuh Prayer & Care ({kpis.prayer_care_count})</span>
                             </button>
 
                             {hasActiveFilters && (
@@ -281,7 +281,7 @@ export default function FeedbackDataIndex({
                             <Card
                                 key={item.id}
                                 className={
-                                    item.needs_pastoral_care
+                                    item.needs_prayer_care
                                         ? 'border-[#C7D2FE] ring-1 ring-[#EEF2FF]'
                                         : ''
                                 }
@@ -301,10 +301,10 @@ export default function FeedbackDataIndex({
                                                 <span>{item.rating}/5</span>
                                             </span>
                                             <Badge variant="outline">{item.category_label}</Badge>
-                                            {item.needs_pastoral_care && (
+                                            {item.needs_prayer_care && (
                                                 <Badge variant="indigo">
                                                     <HeartHandshake className="h-3 w-3" />
-                                                    <span>Butuh Pastoral Care</span>
+                                                    <span>Butuh Prayer & Care</span>
                                                 </Badge>
                                             )}
                                         </div>
@@ -318,7 +318,7 @@ export default function FeedbackDataIndex({
                                         {item.message}
                                     </p>
 
-                                    {item.needs_pastoral_care && (
+                                    {item.needs_prayer_care && (
                                         <div className="rounded-md border border-[#C7D2FE] bg-[#EEF2FF]/70 p-3">
                                             <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#4338CA] uppercase">
                                                 <HeartHandshake className="h-3.5 w-3.5" />
@@ -402,7 +402,7 @@ export default function FeedbackDataIndex({
                                                 <p className="text-xs leading-relaxed text-[#1E293B]">
                                                     {item.message}
                                                 </p>
-                                                {item.needs_pastoral_care && (
+                                                {item.needs_prayer_care && (
                                                     <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded border border-[#C7D2FE] bg-[#EEF2FF]/70 px-2 py-1 text-[11px] text-[#4338CA]">
                                                         <HeartHandshake className="h-3 w-3 shrink-0" />
                                                         <span className="font-semibold">

@@ -162,8 +162,8 @@ export interface FeedbackDashboardKpis {
     total_feedbacks: number;
     average_rating: number;
     unreviewed_count: number;
-    pastoral_care_count: number;
-    unreviewed_pastoral_count: number;
+    prayer_care_count: number;
+    unreviewed_prayer_care_count: number;
 }
 
 export interface FeedbackTrendPoint {
@@ -200,7 +200,7 @@ export interface FeedbackItem {
     category: FeedbackCategoryValue;
     category_label: string;
     message: string;
-    needs_pastoral_care: boolean;
+    needs_prayer_care: boolean;
     contact_name: string | null;
     contact_info: string | null;
     is_reviewed: boolean;
@@ -212,7 +212,7 @@ export interface FeedbackDashboardFilters {
     event_id: string;
     category: string;
     review_status: string;
-    pastoral_only: boolean;
+    prayer_care_only: boolean;
     search: string;
 }
 
@@ -225,7 +225,7 @@ export interface OverviewDashboardKpis {
     total_feedbacks: number;
     average_rating: number;
     unreviewed_count: number;
-    pastoral_care_count: number;
+    prayer_care_count: number;
     total_funds_balance: number;
 }
 
@@ -264,6 +264,50 @@ export interface EventListFilters {
     type: string;
     pin_status: string;
     search: string;
+}
+
+// =========================================================================
+// ACCOUNT MANAGEMENT INTERFACES
+// =========================================================================
+
+export interface AccountItem {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    tier: UserTierValue;
+    tier_label: string;
+    vital_organ: VitalOrganValue | null;
+    vital_organ_label: string | null;
+    is_whitelisted: boolean;
+    is_active: boolean;
+    created_at_formatted: string;
+}
+
+export interface AccountSummary {
+    total: number;
+    vital: number;
+    part: number;
+    active: number;
+}
+
+export interface AccountFilters {
+    tier: string;
+    vital_organ: string;
+    status: string;
+    search: string;
+}
+
+export interface TierOption {
+    value: UserTierValue;
+    label: string;
+}
+
+export interface OrganOption {
+    value: VitalOrganValue;
+    label: string;
+    emoji: string;
+    team_name: string;
 }
 
 // =========================================================================

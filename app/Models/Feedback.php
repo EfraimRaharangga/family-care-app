@@ -8,8 +8,8 @@ declare(strict_types=1);
  *                 CRITICAL ARCHITECTURAL GUARDRAIL: Never stores or accepts `user_id`,
  *                 `ip_address`, or browser fingerprint metadata so cell members can share
  *                 unfiltered feedback with complete psychological and technical safety.
- *                 Optional pastoral contact info is stored ONLY inside `feedbacks` when
- *                 `needs_pastoral_care` is explicitly checked by the member.
+ *                 Optional prayer care contact info is stored ONLY inside `feedbacks` when
+ *                 `needs_prayer_care` is explicitly checked by the member.
  * Key Dependencies: `BelongsToCell`, `Event`, `FeedbackCategory`.
  */
 
@@ -43,7 +43,7 @@ class Feedback extends Model
         'rating',
         'category',
         'message',
-        'needs_pastoral_care',
+        'needs_prayer_care',
         'contact_name',
         'contact_info',
         'is_reviewed',
@@ -61,7 +61,7 @@ class Feedback extends Model
             'event_id' => 'integer',
             'rating' => 'integer',
             'category' => FeedbackCategory::class,
-            'needs_pastoral_care' => 'boolean',
+            'needs_prayer_care' => 'boolean',
             'is_reviewed' => 'boolean',
         ];
     }

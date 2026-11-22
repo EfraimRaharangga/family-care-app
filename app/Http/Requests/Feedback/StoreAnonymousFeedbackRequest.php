@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Purpose: Validates 100% Anonymous Member Feedback submissions on `/feedback`.
  * Domain Context: Stewarded by the Nervous System (IT Team). Enforces rating (1–5),
- *                 `FeedbackCategory` Enum, open message, and conditional pastoral care
+ *                 `FeedbackCategory` Enum, open message, and conditional prayer care
  *                 contact fields while rejecting any user tracking metadata.
  * Key Dependencies: `App\Enums\FeedbackCategory`, `Illuminate\Validation\Rule`.
  */
@@ -38,7 +38,7 @@ class StoreAnonymousFeedbackRequest extends FormRequest
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
             'category' => ['required', 'string', Rule::enum(FeedbackCategory::class)],
             'message' => ['required', 'string', 'min:3', 'max:2000'],
-            'needs_pastoral_care' => ['sometimes', 'boolean'],
+            'needs_prayer_care' => ['sometimes', 'boolean'],
             'contact_name' => ['nullable', 'string', 'max:120'],
             'contact_info' => ['nullable', 'string', 'max:160'],
         ];

@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Computes pastoral health metrics and absence alerts for FC members.
+ * Purpose: Computes prayer care health metrics and absence alerts for FC members.
  * Domain Context: Powers the "Shepherd Radar" used by the Brain (Leader) and
  *                 Hands & Feet (Hospitality Team) to care for absent members proactively.
- * Key Dependencies: `App\Models\User`, `App\Models\EventAttendance`, `App\Models\PastoralFollowUp`.
+ * Key Dependencies: `App\Models\User`, `App\Models\EventAttendance`, `App\Models\PrayerCareFollowUp`.
  */
 
 namespace App\Services;
 
 use App\Enums\UserTier;
 use App\Models\EventAttendance;
-use App\Models\PastoralFollowUp;
+use App\Models\PrayerCareFollowUp;
 use App\Models\User;
 
 class ShepherdRadarService
@@ -45,7 +45,7 @@ class ShepherdRadarService
             ? round(($presentRecords / $totalAttendanceRecords) * 100, 1)
             : 100.0;
 
-        $openFollowUps = PastoralFollowUp::query()
+        $openFollowUps = PrayerCareFollowUp::query()
             ->forCell($cellId)
             ->whereIn('status', ['pending', 'in_progress'])
             ->count();

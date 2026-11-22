@@ -8,7 +8,7 @@ declare(strict_types=1);
  *                 1. Verifies the daily 4-digit numeric PIN against active `events` (`pin_expires_at > now()`).
  *                 2. Unlocks the mobile-first feedback form via URL query parameter (`/feedback?pin=XXXX`).
  *                 3. Stores anonymous feedback in `feedbacks` with ZERO `user_id`, IP, or fingerprint logging,
- *                    and without writing to `pastoral_follow_ups` (reserved for Phase 4).
+ *                    and without writing to `prayer_care_follow_ups` (reserved for Phase 4).
  * Key Dependencies: `VerifyFeedbackPinRequest`, `StoreAnonymousFeedbackRequest`, `Event`, `Feedback`.
  */
 
@@ -127,7 +127,7 @@ class GuestFeedbackController extends Controller
      * CRITICAL GUARDRAIL:
      * - Never records `user_id`, IP address, user agent, or browser fingerprints.
      * - Stores optional `contact_name` and `contact_info` ONLY inside `feedbacks` when
-     *   `needs_pastoral_care` is true. Does NOT create `pastoral_follow_ups` records in Phase 1.
+     *   `needs_prayer_care` is true. Does NOT create `prayer_care_follow_ups` records in Phase 1.
      *
      * @throws ValidationException
      */
@@ -146,14 +146,14 @@ class GuestFeedbackController extends Controller
             ]);
         }
 
-        $needsPastoralCare = (bool) ($validated['needs_pastoral_care'] ?? false);
+        $needsPrayerCare = (bool) ($validated['needs_prayer_care'] ?? false);
 
-        // Enforce strict privacy: strip contact fields if pastoral care toggle is unchecked
-        $contactName = $needsPastoralCare && ! empty($validated['contact_name'])
+        // Enforce strict privacy: strip contact fields if prayer care toggle is unchecked
+        $contactName = $needsPrayerCare && ! empty($validated['contact_name'])
             ? trim((string) $validated['contact_name'])
             : null;
 
-        $contactInfo = $needsPastoralCare && ! empty($validated['contact_info'])
+        $contactInfo = $needsPrayerCare && ! empty($validated['contact_info'])
             ? trim((string) $validated['contact_info'])
             : null;
 
@@ -163,7 +163,7 @@ class GuestFeedbackController extends Controller
             'rating' => (int) $validated['rating'],
             'category' => FeedbackCategory::from((string) $validated['category']),
             'message' => trim((string) $validated['message']),
-            'needs_pastoral_care' => $needsPastoralCare,
+            'needs_prayer_care' => $needsPrayerCare,
             'contact_name' => $contactName,
             'contact_info' => $contactInfo,
             'is_reviewed' => false,

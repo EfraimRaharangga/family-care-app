@@ -22,8 +22,8 @@ enum UserTier: string
     public function label(): string
     {
         return match ($this) {
-            self::Part => 'Part (Member)',
-            self::Vital => 'Vital (Core Servant)',
+            self::Part => 'Part',
+            self::Vital => 'Vital',
         };
     }
 

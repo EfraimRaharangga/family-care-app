@@ -47,7 +47,7 @@ it('seeds FC cell, whitelisted members across Part and 5 Vital Organs, and 3 vir
         ->and($brainUser->vital_organ)->toBe(VitalOrgan::Brain)
         ->and($brainUser->hasRole('vital'))->toBeTrue()
         ->and($brainUser->hasRole('vital:brain'))->toBeTrue()
-        ->and($brainUser->can('pastoral.manage'))->toBeTrue();
+        ->and($brainUser->can('prayer_care.manage'))->toBeTrue();
 
     // Verify all 3 virtual funds exist and cast FundType enum properly
     $funds = FinanceFund::query()->forCell($cell->id)->get();

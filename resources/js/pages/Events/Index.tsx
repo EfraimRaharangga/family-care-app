@@ -6,7 +6,7 @@
  *                 controls (`Regenerate PIN`, `Expire PIN`, and `Buka Form`).
  * Key Dependencies: @inertiajs/react, @/layouts/AuthenticatedLayout, @/components/shared/ViewModeToggle
  */
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     Ban,
     CalendarPlus,
@@ -19,6 +19,7 @@ import {
     RefreshCw,
     Search,
     Star,
+    Trash2,
 } from 'lucide-react';
 import * as React from 'react';
 
@@ -49,7 +50,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type { EventListFilters, EventListItem, EventTypeOption } from '@/types';
+import type { EventListFilters, EventListItem, EventTypeOption, SharedData } from '@/types';
 
 export interface EventsIndexProps {
     cellName: string;
@@ -69,10 +70,15 @@ export default function EventsIndex({
     filters,
     flashStatus,
 }: EventsIndexProps): React.ReactElement {
+    const { auth } = usePage<SharedData>().props;
+    const isBrain = auth?.user?.vital_organ === 'brain';
+
     const [viewMode, setViewMode] = React.useState<ViewMode>('cards');
     const [isCreateModalOpen, setIsCreateModalOpen] = React.useState<boolean>(false);
     const [regeneratingId, setRegeneratingId] = React.useState<number | null>(null);
     const [expiringId, setExpiringId] = React.useState<number | null>(null);
+    const [eventToDelete, setEventToDelete] = React.useState<EventListItem | null>(null);
+    const [deletingEvent, setDeletingEvent] = React.useState<boolean>(false);
     const [searchInput, setSearchInput] = React.useState<string>(filters?.search ?? '');
 
     const todayIsoDate = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -117,6 +123,20 @@ export default function EventsIndex({
                 onFinish: () => setExpiringId(null),
             },
         );
+    };
+
+    const handleConfirmDelete = (): void => {
+        if (!eventToDelete) {
+            return;
+        }
+        setDeletingEvent(true);
+        router.delete(route('events.destroy', eventToDelete.id), {
+            preserveScroll: true,
+            onFinish: () => {
+                setDeletingEvent(false);
+                setEventToDelete(null);
+            },
+        });
     };
 
     const applyFilters = (overrides: Partial<EventListFilters>): void => {
@@ -376,7 +396,11 @@ export default function EventsIndex({
                                 </CardContent>
 
                                 <CardFooter>
-                                    <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
+                                    <div
+                                        className={`grid w-full grid-cols-2 gap-2 ${
+                                            isBrain ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+                                        }`}
+                                    >
                                         <Button
                                             type="button"
                                             variant="outline"
@@ -428,6 +452,19 @@ export default function EventsIndex({
                                             >
                                                 <ExternalLink className="h-3.5 w-3.5" />
                                                 <span>Buka Form</span>
+                                            </Button>
+                                        )}
+
+                                        {isBrain && (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="w-full justify-center border-[#FECDD3] text-[#E11D48] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                                                onClick={() => setEventToDelete(ev)}
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                                <span>Hapus</span>
                                             </Button>
                                         )}
                                     </div>
@@ -528,6 +565,19 @@ export default function EventsIndex({
                                                             <span>Buka Form</span>
                                                         </Button>
                                                     )}
+
+                                                    {isBrain && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="border-[#FECDD3] text-[#E11D48] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
+                                                            onClick={() => setEventToDelete(ev)}
+                                                        >
+                                                            <Trash2 className="h-3.5 w-3.5" />
+                                                            <span>Hapus</span>
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -537,6 +587,51 @@ export default function EventsIndex({
                         </div>
                     </Card>
                 )}
+
+                {/* Brain-Only Delete Confirmation Dialog */}
+                <Dialog open={eventToDelete !== null} onOpenChange={(open) => !open && setEventToDelete(null)}>
+                    <DialogContent className="border-[#E2E8F0] bg-white sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle className="font-heading text-lg font-bold text-[#0F172A]">
+                                Hapus Sesi Acara?
+                            </DialogTitle>
+                            <DialogDescription className="text-xs leading-relaxed text-[#64748B]">
+                                Anda akan menghapus sesi{' '}
+                                <span className="font-semibold text-[#1E293B]">
+                                    &ldquo;{eventToDelete?.title}&rdquo;
+                                </span>
+                                .{' '}
+                                {eventToDelete && eventToDelete.feedbacks_count > 0 ? (
+                                    <span className="font-medium text-[#E11D48]">
+                                        Perhatian: {eventToDelete.feedbacks_count} data feedback anonim yang terhubung
+                                        dengan acara ini juga akan ikut terhapus permanen.
+                                    </span>
+                                ) : (
+                                    <span>Tindakan ini tidak dapat dibatalkan.</span>
+                                )}
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={deletingEvent}
+                                onClick={() => setEventToDelete(null)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                disabled={deletingEvent}
+                                onClick={handleConfirmDelete}
+                            >
+                                <Trash2 className="h-4 w-4" />
+                                <span>{deletingEvent ? 'Menghapus...' : 'Ya, Hapus Acara'}</span>
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </div>
         </AuthenticatedLayout>
     );

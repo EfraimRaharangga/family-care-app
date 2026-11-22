@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Purpose: Represents a History Maker Cell Group tenant (starting with `FC`).
  * Domain Context: Root entity of the Soft Multi-Tenancy architecture. All members,
- *                 events, feedbacks, virtual funds, and pastoral records belong to a Cell.
- * Key Dependencies: User, Event, Feedback, FinanceFund, Transaction, PastoralFollowUp.
+ *                 events, feedbacks, virtual funds, and prayer care records belong to a Cell.
+ * Key Dependencies: User, Event, Feedback, FinanceFund, Transaction, PrayerCareFollowUp.
  */
 
 namespace App\Models;
@@ -100,12 +100,12 @@ class Cell extends Model
     }
 
     /**
-     * Pastoral follow-up tickets tracked for members of this cell group.
+     * Prayer care follow-up tickets tracked for members of this cell group.
      *
-     * @return HasMany<PastoralFollowUp, $this>
+     * @return HasMany<PrayerCareFollowUp, $this>
      */
-    public function pastoralFollowUps(): HasMany
+    public function prayerCareFollowUps(): HasMany
     {
-        return $this->hasMany(PastoralFollowUp::class);
+        return $this->hasMany(PrayerCareFollowUp::class);
     }
 }

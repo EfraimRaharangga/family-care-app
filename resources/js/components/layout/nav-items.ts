@@ -1,10 +1,12 @@
 /**
  * Purpose: Shared navigation item definitions for desktop SideBar and mobile hamburger menu.
- * Domain Context: Centralizes authenticated navigation routes (Dashboard, Feedback Data, Event List)
- *                 so desktop sidebar links and mobile drawer navigation stay in sync.
- * Key Dependencies: lucide-react
+ * Domain Context: Centralizes authenticated navigation routes (Dashboard, Feedback Data, Event List,
+ *                 and role-gated Account Management for Brain & Nervous System).
+ * Key Dependencies: lucide-react, @/types
  */
-import { BarChart3, CalendarDays, type LucideIcon, MessageSquareText } from 'lucide-react';
+import { BarChart3, CalendarDays, type LucideIcon, MessageSquareText, Users } from 'lucide-react';
+
+import type { User } from '@/types';
 
 export interface LayoutNavItem {
     id: string;
@@ -12,6 +14,7 @@ export interface LayoutNavItem {
     href: string;
     icon: LucideIcon;
     isActive: (url: string) => boolean;
+    canAccess?: (user?: User | null) => boolean;
 }
 
 export const LAYOUT_NAV_ITEMS: LayoutNavItem[] = [
@@ -35,5 +38,13 @@ export const LAYOUT_NAV_ITEMS: LayoutNavItem[] = [
         href: '/events',
         icon: CalendarDays,
         isActive: (url: string) => url.startsWith('/events'),
+    },
+    {
+        id: 'accounts',
+        label: 'Kelola Akun',
+        href: '/accounts',
+        icon: Users,
+        isActive: (url: string) => url.startsWith('/accounts'),
+        canAccess: (user) => user?.vital_organ === 'brain' || user?.vital_organ === 'nervous_system',
     },
 ];

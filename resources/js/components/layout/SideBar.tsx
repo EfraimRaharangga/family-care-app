@@ -29,14 +29,18 @@ export interface SidebarNavLinksProps {
  * Navigation links shared between the desktop sidebar and mobile hamburger menu.
  */
 export function SidebarNavLinks({ onNavigate, className }: SidebarNavLinksProps): React.ReactElement {
-    const currentUrl = usePage().url;
+    const page = usePage<SharedData>();
+    const currentUrl = page.url;
+    const user = page.props.auth?.user;
+
+    const visibleItems = LAYOUT_NAV_ITEMS.filter((item) => (item.canAccess ? item.canAccess(user) : true));
 
     return (
         <nav aria-label="Menu Navigasi" className={cn('space-y-1', className)}>
             <p className="px-3 pb-2 font-mono text-[10px] font-medium tracking-wider text-[#64748B] uppercase">
                 Navigasi
             </p>
-            {LAYOUT_NAV_ITEMS.map((item) => {
+            {visibleItems.map((item) => {
                 const Icon = item.icon;
                 const active = item.isActive(currentUrl);
 

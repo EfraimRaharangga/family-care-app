@@ -12,6 +12,7 @@ declare(strict_types=1);
  * Key Dependencies: `GuestFeedbackController`, `FeedbackDashboardController`, `EnsureCellTenantContext`.
  */
 
+use App\Http\Controllers\Accounts\AccountManagementController;
 use App\Http\Controllers\Dashboard\FeedbackDashboardController;
 use App\Http\Controllers\Feedback\GuestFeedbackController;
 use App\Http\Middleware\EnsureCellTenantContext;
@@ -60,8 +61,17 @@ Route::middleware(['auth', EnsureCellTenantContext::class])->group(function (): 
     Route::post('/dashboard/events/{event}/expire-pin', [FeedbackDashboardController::class, 'expirePin'])
         ->name('dashboard.events.expire-pin');
 
+    Route::delete('/events/{event}', [FeedbackDashboardController::class, 'destroyEvent'])
+        ->name('events.destroy');
+
     Route::patch('/dashboard/feedbacks/{feedback}/toggle-review', [FeedbackDashboardController::class, 'toggleReview'])
         ->name('dashboard.feedbacks.toggle-review');
+
+    // Account Management (Brain & Nervous System only)
+    Route::get('/accounts', [AccountManagementController::class, 'index'])->name('accounts.index');
+    Route::post('/accounts', [AccountManagementController::class, 'store'])->name('accounts.store');
+    Route::patch('/accounts/{account}', [AccountManagementController::class, 'update'])->name('accounts.update');
+    Route::delete('/accounts/{account}', [AccountManagementController::class, 'destroy'])->name('accounts.destroy');
 });
 
 require __DIR__ . '/settings.php';

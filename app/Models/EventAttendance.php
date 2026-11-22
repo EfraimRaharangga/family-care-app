@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Purpose: Tracks a member's attendance status (`present`, `excused`, `absent`) for an Event.
  * Domain Context: Stewarded by Hands & Feet (Hospitality Team) and consumed by
- *                 `ShepherdRadarService` to identify members needing pastoral care.
+ *                 `ShepherdRadarService` to identify members needing prayer care.
  * Key Dependencies: `BelongsToCell`, `Event`, `User`.
  */
 

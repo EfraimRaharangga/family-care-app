@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Represents a Pastoral Care Follow-Up ticket for an absent or hurting member.
+ * Purpose: Represents a Prayer Care Follow-Up ticket for an absent or hurting member.
  * Domain Context: Stewarded jointly by Hands & Feet (Hospitality Team) and Brain (Leader).
  * Key Dependencies: `BelongsToCell`, `User`, `Event`.
  */
@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class PastoralFollowUp extends Model
+class PrayerCareFollowUp extends Model
 {
     use BelongsToCell;
     use HasFactory;
@@ -53,7 +53,7 @@ class PastoralFollowUp extends Model
     }
 
     /**
-     * The cell member receiving pastoral care.
+     * The cell member receiving prayer care.
      *
      * @return BelongsTo<User, $this>
      */
