@@ -6,6 +6,9 @@
 
         <title inertia>{{ config('app.name', 'FC — Family Care') }}</title>
 
+        <link rel="icon" type="image/png" href="/img/logoHM.png">
+        <link rel="apple-touch-icon" href="/img/logoHM.png">
+
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=jetbrains-mono:500,600|plus-jakarta-sans:400,500,600,700|space-grotesk:600,700" rel="stylesheet" />
 

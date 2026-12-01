@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Purpose: Represents an FC Cell Member or Vital Core Servant.
  * Domain Context: Models the "Journey of Belonging" (`UserTier`: Part vs. Vital) and the
  *                 5 "Vital Organs" (`VitalOrgan`: Brain, Lungs, Hands & Feet, Vascular System,
- *                 Nervous System) alongside Google OAuth Whitelist access (`is_whitelisted`).
+ *                 Nervous System) alongside Whitelist access (`is_whitelisted`).
  * Key Dependencies: `Spatie\Permission\Traits\HasRoles`, `App\Enums\UserTier`, `App\Enums\VitalOrgan`.
  */
 
@@ -38,7 +38,6 @@ class User extends Authenticatable
         'cell_id',
         'name',
         'email',
-        'google_id',
         'avatar',
         'phone',
         'birth_date',
@@ -153,7 +152,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Determines whether this user is eligible to sign in via Google OAuth Whitelist.
+     * Determines whether this user is eligible to sign in via the FC Whitelist.
      */
     public function canAuthenticateViaWhitelist(): bool
     {

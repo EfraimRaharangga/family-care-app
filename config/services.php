@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Third-Party Service Credentials Configuration (including Google OAuth Socialite).
- * Domain Context: Powers Google OAuth Whitelist login for FC members.
- * Key Dependencies: `laravel/socialite`.
+ * Purpose: Third-Party Service Credentials Configuration.
+ * Domain Context: Configures mail and notification service credentials.
  */
 
 return [
@@ -29,12 +28,6 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
-    ],
-
-    'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID'),
-        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
 ];

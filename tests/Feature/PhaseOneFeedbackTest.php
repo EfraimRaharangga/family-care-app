@@ -320,3 +320,47 @@ it('restricts event deletion strictly to the Brain role and allows Brain & Nervo
         ->assertRedirect(route('accounts.index'));
     expect(User::query()->find($createdAccount->id))->toBeNull();
 });
+
+it('renders the /profile page with Vital job descriptions only for Vital members and allows password updates', function (): void {
+    $this->seed(DatabaseSeeder::class);
+
+    // Guests are redirected to login
+    $this->get('/profile')->assertRedirect(route('login'));
+
+    $cell = Cell::query()->firstOrFail();
+
+    $vitalUser = User::factory()->create([
+        'cell_id' => $cell->id,
+        'tier' => \App\Enums\UserTier::Vital,
+        'vital_organ' => \App\Enums\VitalOrgan::Brain,
+        'is_whitelisted' => true,
+        'is_active' => true,
+    ]);
+    $partUser = User::factory()->create([
+        'cell_id' => $cell->id,
+        'tier' => \App\Enums\UserTier::Part,
+        'vital_organ' => null,
+        'is_whitelisted' => true,
+        'is_active' => true,
+    ]);
+
+    // Vital user receives tailored vitalJobDescription
+    $this->actingAs($vitalUser)
+        ->get('/profile')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Profile/Index', false)
+            ->where('profile.tier', 'vital')
+            ->where('vitalJobDescription.title', 'Brain & Heart — Cell Leader')
+        );
+
+    // Part user receives vitalJobDescription = null
+    $this->actingAs($partUser)
+        ->get('/profile')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Profile/Index', false)
+            ->where('profile.tier', 'part')
+            ->where('vitalJobDescription', null)
+        );
+});

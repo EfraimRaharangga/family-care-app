@@ -311,6 +311,31 @@ export interface OrganOption {
 }
 
 // =========================================================================
+// USER PROFILE PAGE INTERFACES
+// =========================================================================
+
+export interface UserProfileData {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    tier: UserTierValue;
+    tier_label: string;
+    vital_organ: VitalOrganValue | null;
+    vital_organ_label: string | null;
+    is_whitelisted: boolean;
+    is_active: boolean;
+    created_at_formatted: string;
+}
+
+export interface VitalOrganJobDescription {
+    title: string;
+    mandate: string;
+    responsibilities: string[];
+    permissions: string[];
+}
+
+// =========================================================================
 // INERTIA SHARED & NAVIGATION INTERFACES
 // =========================================================================
 

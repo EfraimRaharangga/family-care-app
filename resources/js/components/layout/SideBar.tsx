@@ -67,13 +67,14 @@ export function SidebarNavLinks({ onNavigate, className }: SidebarNavLinksProps)
 
 export interface CompactUserProfileProps {
     user?: User | null;
+    onNavigate?: () => void;
     className?: string;
 }
 
 /**
- * Single, compact element combining tier badge, optional organ emoji, and username.
+ * Single, compact clickable element combining tier badge, optional organ emoji, and username.
  */
-export function CompactUserProfile({ user, className }: CompactUserProfileProps): React.ReactElement | null {
+export function CompactUserProfile({ user, onNavigate, className }: CompactUserProfileProps): React.ReactElement | null {
     if (!user) {
         return null;
     }
@@ -82,10 +83,14 @@ export function CompactUserProfile({ user, className }: CompactUserProfileProps)
 
     return (
         <div className={cn('border-t border-[#E2E8F0] p-3', className)}>
-            <div
+            <Link
+                href="/profile"
+                onClick={onNavigate}
                 className={cn(
-                    'flex items-center justify-between gap-2 rounded-md border px-2.5 py-2',
-                    isVital ? 'border-[#C7D2FE] bg-[#EEF2FF]/70' : 'border-[#E2E8F0] bg-[#F8FAFC]',
+                    'flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition-colors',
+                    isVital
+                        ? 'border-[#C7D2FE] bg-[#EEF2FF]/70 hover:bg-[#E0E7FF]/70'
+                        : 'border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9]',
                 )}
             >
                 <div className="flex min-w-0 items-center gap-2">
@@ -118,7 +123,7 @@ export function CompactUserProfile({ user, className }: CompactUserProfileProps)
                         </span>
                     )}
                 </div>
-            </div>
+            </Link>
         </div>
     );
 }

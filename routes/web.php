@@ -15,6 +15,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Accounts\AccountManagementController;
 use App\Http\Controllers\Dashboard\FeedbackDashboardController;
 use App\Http\Controllers\Feedback\GuestFeedbackController;
+use App\Http\Controllers\Profile\UserProfileController;
 use App\Http\Middleware\EnsureCellTenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -72,6 +73,9 @@ Route::middleware(['auth', EnsureCellTenantContext::class])->group(function (): 
     Route::post('/accounts', [AccountManagementController::class, 'store'])->name('accounts.store');
     Route::patch('/accounts/{account}', [AccountManagementController::class, 'update'])->name('accounts.update');
     Route::delete('/accounts/{account}', [AccountManagementController::class, 'destroy'])->name('accounts.destroy');
+
+    // User Profile Page
+    Route::get('/profile', [UserProfileController::class, 'show'])->name('profile.show');
 });
 
 require __DIR__ . '/settings.php';

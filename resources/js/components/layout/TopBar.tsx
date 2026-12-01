@@ -60,7 +60,7 @@ export function TopBar({ cellName = 'FC' }: TopBarProps): React.ReactElement {
                                 </SheetHeader>
                                 <SidebarNavLinks onNavigate={() => setMobileMenuOpen(false)} className="p-3 pt-4" />
                             </div>
-                            <CompactUserProfile user={user} />
+                            <CompactUserProfile user={user} onNavigate={() => setMobileMenuOpen(false)} />
                         </SheetContent>
                     </Sheet>
 

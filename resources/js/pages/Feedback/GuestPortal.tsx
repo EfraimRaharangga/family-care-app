@@ -143,10 +143,10 @@ export default function GuestPortal({
                     />
                     <div>
                         <h1 className="font-heading text-lg font-bold tracking-tight text-[#0F172A]">
-                            Feedback Page
+                            Family Care 5
                         </h1>
                         <p className="font-mono text-xs text-[#64748B]">
-                            Family Care — History Maker
+                            History Maker Present
                         </p>
                     </div>
                 </div>
@@ -158,11 +158,7 @@ export default function GuestPortal({
             {!verifiedEvent && (
                 <Card>
                     <CardBanner>
-                        <span>DAILY 4-DIGIT PIN GATE</span>
-                        <span className="inline-flex items-center gap-1">
-                            <KeyRound className="h-3.5 w-3.5 text-[#4F46E5]" />
-                            <span>VALID 24 JAM</span>
-                        </span>
+                        <span>Feedback Page</span>
                     </CardBanner>
 
                     <CardHeader>
@@ -226,7 +222,6 @@ export default function GuestPortal({
 
                     <CardFooter className="justify-between">
                         <span>TANPA LOGIN</span>
-                        <span>ZERO IP / USER_ID TRACKING</span>
                     </CardFooter>
                 </Card>
             )}
@@ -306,7 +301,6 @@ export default function GuestPortal({
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                                        <Badge variant="indigo">{verifiedEvent.type_label}</Badge>
                                         <span className="inline-flex items-center gap-1 font-mono text-xs text-[#64748B]">
                                             <Calendar className="h-3.5 w-3.5" />
                                             <span>{verifiedEvent.event_date_formatted}</span>
