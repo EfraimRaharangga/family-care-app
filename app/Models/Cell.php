@@ -60,6 +60,16 @@ class Cell extends Model
     }
 
     /**
+     * Dynamic event types configured for this cell group.
+     *
+     * @return HasMany<EventType, $this>
+     */
+    public function eventTypes(): HasMany
+    {
+        return $this->hasMany(EventType::class);
+    }
+
+    /**
      * All gatherings and events hosted by this cell group.
      *
      * @return HasMany<Event, $this>

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Eloquent Factory for generating FC `User` instances in tests and seeders.
- * Domain Context: Supports Journey of Belonging states (`part()`, `vital(VitalOrgan)`)
+ * Purpose: Eloquent Factory for generating FC `User` instances across all 3 tiers.
+ * Domain Context: Supports Journey of Belonging states (`participant()`, `part()`, `vital(VitalOrgan)`)
  *                 and Soft Multi-Tenancy (`cell_id`).
  * Key Dependencies: `App\Models\User`, `App\Enums\UserTier`, `App\Enums\VitalOrgan`.
  */
@@ -41,6 +41,7 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'phone' => fake()->phoneNumber(),
             'birth_date' => fake()->dateTimeBetween('-32 years', '-18 years')->format('Y-m-d'),
+            'joined_at' => now()->subDays(60)->toDateString(),
             'tier' => UserTier::Part,
             'vital_organ' => null,
             'is_whitelisted' => true,
@@ -49,6 +50,22 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Assign the user to the Participant tier (non-whitelisted guest/newcomer).
+     */
+    public function participant(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'email' => null,
+            'password' => null,
+            'email_verified_at' => null,
+            'tier' => UserTier::Participant,
+            'vital_organ' => null,
+            'is_whitelisted' => false,
+            'joined_at' => now()->toDateString(),
+        ]);
     }
 
     /**

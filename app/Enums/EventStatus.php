@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Tracks the lifecycle state of an FC event.
- * Domain Context: Controls whether anonymous feedback PIN submission and attendance check-in are open.
- * Key Dependencies: Event model, GenerateEventPinAction.
+ * Purpose: Tracks the 3-stage lifecycle state of an FC event (`draft` -> `published` -> `completed`).
+ * Domain Context: Controls visibility for `Part` members (only `published` and `completed`),
+ *                 archive highlight gallery display (`completed`), and anonymous feedback PIN acceptance.
+ * Key Dependencies: `Event` model, `GenerateEventPinAction`.
  */
 
 namespace App\Enums;
@@ -13,22 +14,18 @@ namespace App\Enums;
 enum EventStatus: string
 {
     case Draft = 'draft';
-    case Upcoming = 'upcoming';
-    case Ongoing = 'ongoing';
+    case Published = 'published';
     case Completed = 'completed';
-    case Cancelled = 'cancelled';
 
     /**
-     * Human-readable status badge label.
+     * Human-readable status badge label in Indonesian.
      */
     public function label(): string
     {
         return match ($this) {
-            self::Draft => 'Draft',
-            self::Upcoming => 'Upcoming',
-            self::Ongoing => 'Live / Ongoing',
-            self::Completed => 'Completed',
-            self::Cancelled => 'Cancelled',
+            self::Draft => 'Draf',
+            self::Published => 'Dipublikasikan',
+            self::Completed => 'Selesai',
         };
     }
 
@@ -37,7 +34,14 @@ enum EventStatus: string
      */
     public function acceptsFeedback(): bool
     {
-        // Allow feedback during live events and after completion so members can submit post-gathering reflections
-        return in_array($this, [self::Ongoing, self::Completed], true);
+        return in_array($this, [self::Published, self::Completed], true);
+    }
+
+    /**
+     * Determines whether `Part` tier members are allowed to view this event.
+     */
+    public function isVisibleToPart(): bool
+    {
+        return in_array($this, [self::Published, self::Completed], true);
     }
 }

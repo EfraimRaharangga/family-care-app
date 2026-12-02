@@ -6,6 +6,7 @@ declare(strict_types=1);
  * Purpose: Represents the 5 biological organ metaphors branching off the "Vital" tier.
  * Domain Context: FC distributes cell leadership and operations across 5 specialized
  *                 organ teams rather than concentrating burden on a single person.
+ *                 Uses pure Lucide icon identifiers (zero emojis) per Phase 2 rules.
  * Key Dependencies: Used by User model casts, Spatie RBAC seeding, and OrganIcon UI components.
  */
 
@@ -48,16 +49,16 @@ enum VitalOrgan: string
     }
 
     /**
-     * Canonical organ emoji icon.
+     * Canonical Lucide icon key for clean editorial badges (zero emojis).
      */
-    public function emoji(): string
+    public function iconName(): string
     {
         return match ($this) {
-            self::Brain => '🧠',
-            self::Lungs => '🫁',
-            self::HandsAndFeet => '🤲',
-            self::VascularSystem => '🫀',
-            self::NervousSystem => '⚡',
+            self::Brain => 'brain',
+            self::Lungs => 'wind',
+            self::HandsAndFeet => 'hand-heart',
+            self::VascularSystem => 'heart-pulse',
+            self::NervousSystem => 'zap',
         };
     }
 
@@ -101,21 +102,30 @@ enum VitalOrgan: string
                 'finance.view',
                 'feedback.view_analytics',
             ],
-            self::Lungs => [
-                'events.view',
-                'events.manage',
-                'rosters.manage',
-            ],
             self::HandsAndFeet => [
                 'members.view',
+                'members.manage',
+                'events.view',
+                'events.manage',
                 'attendance.manage',
                 'prayer_care.view',
                 'prayer_care.manage',
+                'feedback.manage_pins',
+                'feedback.view_analytics',
+            ],
+            self::Lungs => [
+                'events.view',
+                'rosters.manage',
+                'feedback.manage_pins',
+                'feedback.view_analytics',
             ],
             self::VascularSystem => [
+                'events.view',
                 'finance.view',
                 'finance.manage',
                 'transactions.record',
+                'feedback.manage_pins',
+                'feedback.view_analytics',
             ],
             self::NervousSystem => [
                 'members.view',

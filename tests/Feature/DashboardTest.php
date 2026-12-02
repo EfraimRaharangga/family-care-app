@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\VitalOrgan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,10 +16,19 @@ class DashboardTest extends TestCase
         $this->get('/dashboard')->assertRedirect('/login');
     }
 
-    public function test_authenticated_users_can_visit_the_dashboard()
+    public function test_vital_users_can_visit_the_dashboard()
     {
-        $this->actingAs($user = User::factory()->create());
+        $user = User::factory()->vital(VitalOrgan::Brain)->create();
+        $this->actingAs($user);
 
         $this->get('/dashboard')->assertOk();
+    }
+
+    public function test_part_users_receive_forbidden_on_dashboard()
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $this->get('/dashboard')->assertForbidden();
     }
 }

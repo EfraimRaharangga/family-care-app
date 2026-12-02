@@ -7,11 +7,12 @@
  *                 3. User-filterable General Overview KPIs & Recharts Analytics (by Event Type & Timeframe).
  * Key Dependencies: @inertiajs/react, recharts, @/layouts/AuthenticatedLayout, @/components/ui/*
  */
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     CalendarDays,
     CheckCircle2,
     Filter,
+    KeyRound,
     MessageSquareHeart,
     Star,
     TrendingUp,
@@ -70,6 +71,7 @@ export interface DashboardProps {
  */
 export default function Dashboard({
     cellName = 'Family Care',
+    activePinSession,
     overviewKpis,
     trendSeries = [],
     categoryBreakdown = [],
@@ -110,8 +112,29 @@ export default function Dashboard({
                 {/* 1. PAGE HEADER                                                            */}
                 {/* ========================================================================= */}
                 <PageHeader
-                    title={`Halaman Dashboard`}
-                    description="Ringkasan operasional sel meliputi sesi acara, anggota aktif, metrik kepuasan feedback, dan saldo dana komsel."
+                    title="Dashboard Operasional Sel"
+                    description="Ringkasan sesi acara, anggota lintas tier, metrik kepuasan feedback, dan navigasi cepat ke tab Feedback Acara."
+                    actions={
+                        activePinSession ? (
+                            <Link href={route('events.show', { event: activePinSession.id, tab: 'feedback' })}>
+                                <Button type="button">
+                                    <KeyRound className="h-4 w-4" />
+                                    <span>
+                                        {activePinSession.is_pin_active
+                                            ? `PIN Aktif (${activePinSession.feedback_pin}) · Buka Tab Feedback`
+                                            : 'Buka Sesi Feedback Acara'}
+                                    </span>
+                                </Button>
+                            </Link>
+                        ) : (
+                            <Link href={route('events.index')}>
+                                <Button type="button">
+                                    <CalendarDays className="h-4 w-4" />
+                                    <span>Buat Sesi Acara Baru</span>
+                                </Button>
+                            </Link>
+                        )
+                    }
                 />
 
                 {/* Flash Status Notification */}
@@ -176,6 +199,7 @@ export default function Dashboard({
                                         className="flex h-9 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-1 text-xs text-[#1E293B] focus:border-[#4F46E5] focus:outline-none"
                                     >
                                         <option value="all">Semua Waktu</option>
+                                        <option value="90d">90 Hari Terakhir</option>
                                         <option value="30d">30 Hari Terakhir</option>
                                         <option value="7d">7 Hari Terakhir</option>
                                     </select>
@@ -230,7 +254,7 @@ export default function Dashboard({
                                 {overviewKpis.total_members}
                             </div>
                             <p className="mt-1 font-mono text-xs text-[#64748B]">
-                                {overviewKpis.vital_members} Vital · {overviewKpis.part_members} Part
+                                {overviewKpis.vital_members} Vital · {overviewKpis.part_members} Part · {overviewKpis.participant_members} Participant
                             </p>
                         </CardContent>
                     </Card>

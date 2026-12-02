@@ -206,9 +206,6 @@ export default function ProfileIndex({
                                 </TooltipProvider>{' '}
                                 generasi.&rdquo;
                             </h2>
-                            <p className="mt-2 font-mono text-[11px] text-[#475569]">
-                                Arahkan kursor (atau ketuk) kata &ldquo;menjangkau&rdquo; untuk melihat penjelasan Pemuridan &amp; Penerimaan.
-                            </p>
                         </div>
 
                         {/* Mission Points */}

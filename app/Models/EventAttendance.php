@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /**
  * Purpose: Tracks a member's attendance status (`present`, `excused`, `absent`) for an Event.
- * Domain Context: Stewarded by Hands & Feet (Hospitality Team) and consumed by
- *                 `ShepherdRadarService` to identify members needing prayer care.
+ * Domain Context: Stewarded by Brain & Hands & Feet (Hospitality Team) and consumed by
+ *                 `ShepherdRadarService` for rolling 90-day analytics and pastoral outreach.
  * Key Dependencies: `BelongsToCell`, `Event`, `User`.
  */
 
@@ -31,6 +31,7 @@ class EventAttendance extends Model
         'event_id',
         'user_id',
         'status',
+        'checked_in_by',
         'checked_in_at',
         'notes',
     ];
@@ -46,6 +47,7 @@ class EventAttendance extends Model
             'cell_id' => 'integer',
             'event_id' => 'integer',
             'user_id' => 'integer',
+            'checked_in_by' => 'integer',
             'checked_in_at' => 'datetime',
         ];
     }
@@ -68,5 +70,15 @@ class EventAttendance extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Vital servant who recorded this attendance check-in.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function checkedInBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'checked_in_by');
     }
 }

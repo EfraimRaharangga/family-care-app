@@ -51,7 +51,10 @@ class GuestFeedbackController extends Controller
                 $pinError = 'Format PIN harus terdiri dari 4 digit angka (contoh: 2408).';
             } else {
                 $event = Event::withoutGlobalScope(CellScope::class)
-                    ->with('cell')
+                    ->with([
+                        'cell',
+                        'eventType' => static fn ($q) => $q->withoutGlobalScope(CellScope::class),
+                    ])
                     ->where('feedback_pin', $rawPin)
                     ->first();
 
@@ -64,8 +67,8 @@ class GuestFeedbackController extends Controller
                         'id' => $event->id,
                         'cell_name' => $event->cell?->name ?? 'FC',
                         'title' => $event->title,
-                        'type' => $event->type->value,
-                        'type_label' => $event->type->label(),
+                        'type' => (string) ($event->event_type_id ?? ''),
+                        'type_label' => $event->eventTypeName(),
                         'scheduled_at' => $event->scheduled_at->toIso8601String(),
                         'event_date_formatted' => $event->scheduled_at->translatedFormat('d M Y · H:i') . ' WIB',
                         'feedback_pin' => $event->feedback_pin,

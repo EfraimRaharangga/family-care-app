@@ -1,44 +1,44 @@
 /**
- * Purpose: Renders the biological organ badge/icon for the 5 Vital Organs of FC.
+ * Purpose: Renders the biological organ badge/icon for the 5 Vital Organs of FC using Lucide icons.
  * Domain Context: Styles all 5 `OrganIcon` badges uniformly in a clean neutral pill
- *                 (`bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]`) differentiated by
- *                 their emoji and role title to prevent rainbow visual fatigue.
- * Key Dependencies: @/types, @/lib/utils
+ *                 (`bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]`) with zero emojis.
+ * Key Dependencies: lucide-react, @/types, @/lib/utils
  */
+import { Brain, HandHeart, HeartPulse, type LucideIcon, Wind, Zap } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 import type { VitalOrganValue } from '@/types';
 
 interface OrganPresentation {
-    emoji: string;
+    Icon: LucideIcon;
     label: string;
     team: string;
 }
 
-const ORGAN_MAP: Record<VitalOrganValue, OrganPresentation> = {
+export const ORGAN_MAP: Record<VitalOrganValue, OrganPresentation> = {
     brain: {
-        emoji: '🧠',
+        Icon: Brain,
         label: 'Brain',
         team: 'Leader',
     },
     lungs: {
-        emoji: '🫁',
+        Icon: Wind,
         label: 'Lungs',
         team: 'Event Team',
     },
     hands_and_feet: {
-        emoji: '🤲',
+        Icon: HandHeart,
         label: 'Hands & Feet',
         team: 'Hospitality Team',
     },
     vascular_system: {
-        emoji: '🫀',
+        Icon: HeartPulse,
         label: 'Vascular System',
         team: 'Treasurer',
     },
     nervous_system: {
-        emoji: '⚡',
+        Icon: Zap,
         label: 'Nervous System',
         team: 'IT Team',
     },
@@ -54,10 +54,11 @@ export interface OrganIconProps {
 }
 
 /**
- * Renders a uniform, low-glare neutral organ pill with emoji and role label.
+ * Renders a uniform, low-glare neutral organ pill with Lucide icon and role label (zero emojis).
  */
 export function OrganIcon({ organ, showTeam = true, className }: OrganIconProps): React.ReactElement {
     const meta = ORGAN_MAP[organ];
+    const IconComponent = meta.Icon;
 
     return (
         <span
@@ -66,7 +67,7 @@ export function OrganIcon({ organ, showTeam = true, className }: OrganIconProps)
                 className,
             )}
         >
-            <span aria-hidden="true">{meta.emoji}</span>
+            <IconComponent className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" aria-hidden="true" />
             <span className="font-semibold text-[#1E293B]">{meta.label}</span>
             {showTeam && <span className="text-[#64748B]">({meta.team})</span>}
         </span>

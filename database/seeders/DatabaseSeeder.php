@@ -3,20 +3,21 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Seeds the complete Phase 0 & Phase 1 dataset for `FC` (Family Care — History Maker).
+ * Purpose: Seeds the complete Phase 0 & Phase 1+ dataset for `FC` (Family Care — History Maker).
  * Domain Context: Initializes the `FC` cell tenant, Spatie RBAC roles & permissions
- *                 (`Part`, `Vital`, and all 5 `VitalOrgan` sub-roles), initial whitelisted
- *                 members, the 3 virtual funds (`Kas Rutin`, `Dana Diakonia & Kado`,
- *                 `Dana Acara Khusus`), 90-minute run sheet rosters, multi-session events
- *                 with active 4-digit PIN (`2408`), and 100% anonymous feedbacks.
- * Key Dependencies: `Spatie\Permission\PermissionRegistrar`, `LedgerBalanceService`, `GenerateEventPinAction`.
+ *                 (`Participant`, `Part`, `Vital`, and all 5 `VitalOrgan` sub-roles),
+ *                 dynamic `event_types` (`Meet FC 5`, `Cerita Nabi-Nabi`, `Tend Maker`, `Regular`),
+ *                 15 members across all 3 tiers (including `< 14` day newcomers for Shepherd Radar),
+ *                 3-month event history with compressed `< 300KB` posters & highlight photos,
+ *                 multi-session attendance records, active 4-digit PIN (`2408`), and feedbacks.
+ * Key Dependencies: `Spatie\Permission\PermissionRegistrar`, `CompressEventImageAction`, `GenerateEventPinAction`.
  */
 
 namespace Database\Seeders;
 
 use App\Actions\GenerateEventPinAction;
+use App\Actions\Media\CompressEventImageAction;
 use App\Enums\EventStatus;
-use App\Enums\EventType;
 use App\Enums\FeedbackCategory;
 use App\Enums\FundType;
 use App\Enums\UserTier;
@@ -24,7 +25,9 @@ use App\Enums\VitalOrgan;
 use App\Models\Cell;
 use App\Models\Event;
 use App\Models\EventAttendance;
+use App\Models\EventPhoto;
 use App\Models\EventRoster;
+use App\Models\EventType;
 use App\Models\Feedback;
 use App\Models\FinanceFund;
 use App\Models\PrayerCareFollowUp;
@@ -60,6 +63,9 @@ class DatabaseSeeder extends Seeder
         }
 
         // Base Tier Roles
+        $participantRole = Role::findOrCreate(UserTier::Participant->spatieRoleName(), 'web');
+        $participantRole->syncPermissions(['feedback.submit']);
+
         $partRole = Role::findOrCreate(UserTier::Part->spatieRoleName(), 'web');
         $partRole->syncPermissions(['events.view', 'feedback.submit']);
 
@@ -84,7 +90,7 @@ class DatabaseSeeder extends Seeder
             ['slug' => 'fc-rnd'],
             [
                 'name' => 'FC',
-                'description' => 'Family Care — History Maker (R&D Cell Community). A warm, high-trust community growing through the Journey of Belonging.',
+                'description' => 'Family Care — History Maker. Komunitas sel yang bertumbuh bersama dalam Journey of Belonging.',
                 'is_active' => true,
                 'settings' => [
                     'organization' => 'History Maker',
@@ -99,7 +105,25 @@ class DatabaseSeeder extends Seeder
         CellScope::setCurrentCellId($fcRndCell->id);
 
         // =========================================================================
-        // 3. WHITELISTED MEMBERS (5 VITAL ORGANS + PART MEMBERS)
+        // 3. DYNAMIC EVENT TYPES (4 DEFAULT TYPES)
+        // =========================================================================
+        $defaultTypeNames = ['Meet FC 5', 'Cerita Nabi-Nabi', 'Tend Maker', 'Regular'];
+        /** @var array<string, EventType> $eventTypes */
+        $eventTypes = [];
+        foreach ($defaultTypeNames as $typeName) {
+            $eventTypes[$typeName] = EventType::query()->updateOrCreate(
+                [
+                    'cell_id' => $fcRndCell->id,
+                    'name' => $typeName,
+                ],
+                [
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        // =========================================================================
+        // 4. 3-TIER MEMBERS (5 VITAL, 5 PART, 5 PARTICIPANT)
         // =========================================================================
         $defaultPassword = Hash::make('password');
 
@@ -109,6 +133,7 @@ class DatabaseSeeder extends Seeder
                 'email' => 'brain@fcrnd.local',
                 'phone' => '+6281234560001',
                 'birth_date' => '1999-04-12',
+                'joined_at' => now()->subDays(180)->toDateString(),
                 'organ' => VitalOrgan::Brain,
             ],
             [
@@ -116,6 +141,7 @@ class DatabaseSeeder extends Seeder
                 'email' => 'lungs@fcrnd.local',
                 'phone' => '+6281234560002',
                 'birth_date' => '2000-08-24',
+                'joined_at' => now()->subDays(170)->toDateString(),
                 'organ' => VitalOrgan::Lungs,
             ],
             [
@@ -123,6 +149,7 @@ class DatabaseSeeder extends Seeder
                 'email' => 'hospitality@fcrnd.local',
                 'phone' => '+6281234560003',
                 'birth_date' => '2001-01-19',
+                'joined_at' => now()->subDays(160)->toDateString(),
                 'organ' => VitalOrgan::HandsAndFeet,
             ],
             [
@@ -130,6 +157,7 @@ class DatabaseSeeder extends Seeder
                 'email' => 'treasurer@fcrnd.local',
                 'phone' => '+6281234560004',
                 'birth_date' => '2000-11-05',
+                'joined_at' => now()->subDays(165)->toDateString(),
                 'organ' => VitalOrgan::VascularSystem,
             ],
             [
@@ -137,6 +165,7 @@ class DatabaseSeeder extends Seeder
                 'email' => 'it@fcrnd.local',
                 'phone' => '+6281234560005',
                 'birth_date' => '2001-06-30',
+                'joined_at' => now()->subDays(155)->toDateString(),
                 'organ' => VitalOrgan::NervousSystem,
             ],
         ];
@@ -153,6 +182,7 @@ class DatabaseSeeder extends Seeder
                     'name' => $spec['name'],
                     'phone' => $spec['phone'],
                     'birth_date' => $spec['birth_date'],
+                    'joined_at' => $spec['joined_at'],
                     'tier' => UserTier::Vital,
                     'vital_organ' => $spec['organ'],
                     'is_whitelisted' => true,
@@ -166,11 +196,11 @@ class DatabaseSeeder extends Seeder
         }
 
         $partRosterSpecs = [
-            ['name' => 'Daniel Setiawan', 'email' => 'daniel.part@fcrnd.local', 'birth_date' => '2002-02-14'],
-            ['name' => 'Grace Tanoto', 'email' => 'grace.part@fcrnd.local', 'birth_date' => '2002-07-09'],
-            ['name' => 'Samuel Gunawan', 'email' => 'samuel.part@fcrnd.local', 'birth_date' => '2001-12-03'],
-            ['name' => 'Kezia Putri', 'email' => 'kezia.part@fcrnd.local', 'birth_date' => '2003-03-21'],
-            ['name' => 'Michael Hendrawan', 'email' => 'michael.part@fcrnd.local', 'birth_date' => '2002-09-17'],
+            ['name' => 'Daniel Setiawan', 'email' => 'daniel.part@fcrnd.local', 'birth_date' => '2002-02-14', 'joined_days' => 120],
+            ['name' => 'Grace Tanoto', 'email' => 'grace.part@fcrnd.local', 'birth_date' => '2002-07-09', 'joined_days' => 110],
+            ['name' => 'Samuel Gunawan', 'email' => 'samuel.part@fcrnd.local', 'birth_date' => '2001-12-03', 'joined_days' => 100],
+            ['name' => 'Kezia Putri', 'email' => 'kezia.part@fcrnd.local', 'birth_date' => '2003-03-21', 'joined_days' => 95],
+            ['name' => 'Michael Hendrawan', 'email' => 'michael.part@fcrnd.local', 'birth_date' => '2002-09-17', 'joined_days' => 90],
         ];
 
         /** @var list<User> $partUsers */
@@ -184,6 +214,7 @@ class DatabaseSeeder extends Seeder
                     'name' => $spec['name'],
                     'phone' => sprintf('+628123456010%d', $index + 1),
                     'birth_date' => $spec['birth_date'],
+                    'joined_at' => now()->subDays($spec['joined_days'])->toDateString(),
                     'tier' => UserTier::Part,
                     'vital_organ' => null,
                     'is_whitelisted' => true,
@@ -196,8 +227,44 @@ class DatabaseSeeder extends Seeder
             $partUsers[] = $user;
         }
 
+        // Participant tier (Tier 1 newcomers/guests without login credentials)
+        $participantSpecs = [
+            ['name' => 'Raka Wijaksono', 'phone' => '+6281377880001', 'joined_days' => 60],
+            ['name' => 'Tasya Salsabila', 'phone' => '+6281377880002', 'joined_days' => 50],
+            ['name' => 'Andrew Halim', 'phone' => '+6281377880003', 'joined_days' => 45],
+            // Within 14-day grace period (must be excluded from Participant Bottom 5 Shepherd Radar)
+            ['name' => 'Bella Anastasia', 'phone' => '+6281377880004', 'joined_days' => 5],
+            ['name' => 'Yosua Pranata', 'phone' => '+6281377880005', 'joined_days' => 3],
+        ];
+
+        /** @var list<User> $participantUsers */
+        $participantUsers = [];
+        foreach ($participantSpecs as $spec) {
+            $existing = User::query()
+                ->where('cell_id', $fcRndCell->id)
+                ->where('name', $spec['name'])
+                ->first();
+
+            if ($existing === null) {
+                $existing = User::query()->create([
+                    'cell_id' => $fcRndCell->id,
+                    'name' => $spec['name'],
+                    'email' => null,
+                    'password' => null,
+                    'phone' => $spec['phone'],
+                    'joined_at' => now()->subDays($spec['joined_days'])->toDateString(),
+                    'tier' => UserTier::Participant,
+                    'vital_organ' => null,
+                    'is_whitelisted' => false,
+                    'is_active' => true,
+                ]);
+            }
+            $existing->syncTierAndOrganRoles();
+            $participantUsers[] = $existing;
+        }
+
         // =========================================================================
-        // 4. INITIAL VIRTUAL FUNDS & IMMUTABLE LEDGER TRANSACTIONS
+        // 5. INITIAL VIRTUAL FUNDS & LEDGER TRANSACTIONS (PHASE 2 INFRASTRUCTURE)
         // =========================================================================
         $ledgerService = app(LedgerBalanceService::class);
 
@@ -245,40 +312,69 @@ class DatabaseSeeder extends Seeder
                 'transaction_date' => now()->subDays(7)->toDateString(),
                 'reference_note' => 'EXP-RND-002',
             ]);
-
-            $ledgerService->recordTransaction([
-                'cell_id' => $fcRndCell->id,
-                'finance_fund_id' => $funds[FundType::Diaconia->value]->id,
-                'recorded_by' => $treasurer->id,
-                'direction' => 'in',
-                'amount' => 1400000.00,
-                'category' => 'Diaconate Seed',
-                'description' => 'Alokasi Dana Kasih, Ulang Tahun & Kunjungan Anggota',
-                'transaction_date' => now()->subDays(9)->toDateString(),
-                'reference_note' => 'DIA-RND-001',
-            ]);
-
-            $ledgerService->recordTransaction([
-                'cell_id' => $fcRndCell->id,
-                'finance_fund_id' => $funds[FundType::SpecialEvent->value]->id,
-                'recorded_by' => $treasurer->id,
-                'direction' => 'in',
-                'amount' => 2750000.00,
-                'category' => 'Special Event Fund',
-                'description' => 'Tabungan Retreat & Malam Keakraban History Maker FC',
-                'transaction_date' => now()->subDays(5)->toDateString(),
-                'reference_note' => 'SPC-RND-001',
-            ]);
         }
 
         // =========================================================================
-        // 5. EVENTS, 4-DIGIT PIN SESSIONS & 100% ANONYMOUS FEEDBACKS
+        // 6. EVENTS ACROSS 90 DAYS, POSTERS/PHOTOS (<300KB), ATTENDANCE & FEEDBACKS
         // =========================================================================
         $pinAction = app(GenerateEventPinAction::class);
+        $compressor = app(CompressEventImageAction::class);
+
         $brainUser = $vitalUsers[VitalOrgan::Brain->value];
         $lungsUser = $vitalUsers[VitalOrgan::Lungs->value];
         $hospitalityUser = $vitalUsers[VitalOrgan::HandsAndFeet->value];
         $itUser = $vitalUsers[VitalOrgan::NervousSystem->value];
+
+        $poster1 = $compressor->createEditorialPlaceholder(
+            $fcRndCell->id,
+            'FC Gathering #15: Architecture of Belonging',
+            'Jumat, 19:00 WIB - Basecamp History Maker',
+            'poster-15'
+        );
+        $poster2 = $compressor->createEditorialPlaceholder(
+            $fcRndCell->id,
+            'Meet FC 5: Vision Night & Table Fellowship',
+            'Malam Keakraban Lintas Komsel History Maker',
+            'poster-14'
+        );
+
+        $event10 = Event::query()->updateOrCreate(
+            [
+                'cell_id' => $fcRndCell->id,
+                'title' => 'Regular Fellowship: Berakar dalam Firman',
+            ],
+            [
+                'event_type_id' => $eventTypes['Regular']->id,
+                'status' => EventStatus::Completed,
+                'scheduled_at' => now()->subDays(72)->setTime(19, 0),
+                'duration_minutes' => 90,
+                'location' => 'Basecamp History Maker — Ruang R&D Lt. 2',
+                'description' => 'Pertemuan rutin awal kuartal membahas kebiasaan saat teduh dan saling mendoakan.',
+                'gdrive_archive_url' => 'https://drive.google.com/drive/folders/fc-gathering-10-demo',
+                'feedback_pin' => '1120',
+                'pin_expires_at' => now()->subDays(71),
+                'created_by' => $brainUser->id,
+            ]
+        );
+
+        $event11 = Event::query()->updateOrCreate(
+            [
+                'cell_id' => $fcRndCell->id,
+                'title' => 'Regular Fellowship: Mengasihi Tanpa Syarat',
+            ],
+            [
+                'event_type_id' => $eventTypes['Regular']->id,
+                'status' => EventStatus::Completed,
+                'scheduled_at' => now()->subDays(45)->setTime(19, 0),
+                'duration_minutes' => 90,
+                'location' => 'Basecamp History Maker — Ruang R&D Lt. 2',
+                'description' => 'Sharing kelompok kecil dan doa berantai untuk keluarga setiap anggota.',
+                'gdrive_archive_url' => 'https://drive.google.com/drive/folders/fc-gathering-11-demo',
+                'feedback_pin' => '1533',
+                'pin_expires_at' => now()->subDays(44),
+                'created_by' => $hospitalityUser->id,
+            ]
+        );
 
         $event12 = Event::query()->updateOrCreate(
             [
@@ -286,14 +382,15 @@ class DatabaseSeeder extends Seeder
                 'title' => 'Cerita Nabi-Nabi: Kesetiaan Elia di Gunung Karmel',
             ],
             [
-                'type' => EventType::CeritaNabiNabi,
+                'event_type_id' => $eventTypes['Cerita Nabi-Nabi']->id,
                 'status' => EventStatus::Completed,
-                'scheduled_at' => now()->subDays(21)->setTime(19, 0),
+                'scheduled_at' => now()->subDays(28)->setTime(19, 0),
                 'duration_minutes' => 90,
                 'location' => 'Basecamp History Maker — Ruang R&D Lt. 2',
+                'description' => 'Diskusi naratif Perjanjian Lama dan refleksi keberanian iman di tengah tekanan.',
+                'gdrive_archive_url' => 'https://drive.google.com/drive/folders/fc-cerita-nabi-12-demo',
                 'feedback_pin' => '1842',
-                'pin_expires_at' => now()->subDays(20),
-                'notes' => 'Diskusi naratif Perjanjian Lama dan refleksi iman praktis.',
+                'pin_expires_at' => now()->subDays(27),
                 'created_by' => $brainUser->id,
             ]
         );
@@ -304,15 +401,16 @@ class DatabaseSeeder extends Seeder
                 'title' => 'Tend Maker Night: Faith & Career Excellence',
             ],
             [
-                'type' => EventType::TendMaker,
+                'event_type_id' => $eventTypes['Tend Maker']->id,
                 'status' => EventStatus::Completed,
                 'scheduled_at' => now()->subDays(14)->setTime(19, 0),
                 'duration_minutes' => 90,
                 'location' => 'Basecamp History Maker — Ruang R&D Lt. 2',
+                'description' => 'Sharing praktis panggilan di dunia kampus dan profesional bersama mentor marketplace.',
+                'gdrive_archive_url' => 'https://drive.google.com/drive/folders/fc-tend-maker-13-demo',
                 'feedback_pin' => '3910',
                 'pin_expires_at' => now()->subDays(13),
-                'notes' => 'Sharing praktis panggilan di dunia kampus dan profesional.',
-                'created_by' => $lungsUser->id,
+                'created_by' => $brainUser->id,
             ]
         );
 
@@ -322,41 +420,79 @@ class DatabaseSeeder extends Seeder
                 'title' => 'Meet FC 5: Vision Night & Table Fellowship',
             ],
             [
-                'type' => EventType::MeetFc5,
+                'event_type_id' => $eventTypes['Meet FC 5']->id,
                 'status' => EventStatus::Completed,
                 'scheduled_at' => now()->subDays(7)->setTime(19, 0),
                 'duration_minutes' => 120,
                 'location' => 'Main Hall History Maker',
+                'description' => 'Malam keakraban lintas komsel, makan bersama, dan penyelarasan visi generasi.',
+                'poster_path' => $poster2,
+                'gdrive_archive_url' => 'https://drive.google.com/drive/folders/fc-meet-fc-5-demo',
                 'feedback_pin' => '7504',
                 'pin_expires_at' => now()->subDays(6),
-                'notes' => 'Malam keakraban lintas komsel dan penyelarasan visi.',
                 'created_by' => $brainUser->id,
             ]
         );
 
-        // Active Today's Session with live 24-hour 4-Digit PIN (`2408`)
+        // Seed up to 3 highlight photos on completed event #14
+        if ($event14->photos()->count() === 0) {
+            for ($p = 1; $p <= 3; $p++) {
+                $highlightPath = $compressor->createEditorialPlaceholder(
+                    $fcRndCell->id,
+                    "Highlight Meet FC 5 #{$p}",
+                    'Dokumentasi Fellowship & Table Talk',
+                    "highlight-14-{$p}",
+                    true
+                );
+
+                EventPhoto::query()->create([
+                    'cell_id' => $fcRndCell->id,
+                    'event_id' => $event14->id,
+                    'photo_path' => $highlightPath,
+                    'caption' => "Momen kebersamaan sesi #{$p}",
+                    'sort_order' => $p,
+                ]);
+            }
+        }
+
+        // Active Published Event with live 24-hour 4-Digit PIN (`2408`)
         $activeEvent = Event::query()->updateOrCreate(
             [
                 'cell_id' => $fcRndCell->id,
                 'title' => 'FC Gathering #15: Architecture of Belonging',
             ],
             [
-                'type' => EventType::Regular,
-                'status' => EventStatus::Ongoing,
+                'event_type_id' => $eventTypes['Regular']->id,
+                'status' => EventStatus::Published,
                 'scheduled_at' => now()->setTime(19, 0),
                 'duration_minutes' => 90,
                 'location' => 'Basecamp History Maker — Ruang R&D Lt. 2',
+                'description' => 'Pertemuan malam ini membahas peran setiap organ dalam membangun komunitas yang hangat dan menyambut jiwa baru.',
+                'poster_path' => $poster1,
                 'feedback_pin' => '2408',
                 'pin_expires_at' => now()->addHours(24),
-                'notes' => '90-minute gathering focused on organ stewardship and welcoming new members.',
                 'created_by' => $itUser->id,
             ]
         );
 
-        // Ensure `pinAction` is referenced and functional
-        if (empty($activeEvent->feedback_pin)) {
-            $activeEvent->update(['feedback_pin' => $pinAction->execute()]);
-        }
+        // Draft Upcoming Event (visible only to Vital, hidden from Part)
+        Event::query()->updateOrCreate(
+            [
+                'cell_id' => $fcRndCell->id,
+                'title' => 'Retreat Persiapan Pelayan Kuartal Baru',
+            ],
+            [
+                'event_type_id' => $eventTypes['Tend Maker']->id,
+                'status' => EventStatus::Draft,
+                'scheduled_at' => now()->addDays(14)->setTime(18, 30),
+                'duration_minutes' => 120,
+                'location' => 'Basecamp History Maker — Ruang R&D Lt. 2',
+                'description' => 'Draf konsep acara pembekalan pengurus Vital dan calon anggota baru.',
+                'feedback_pin' => $pinAction->execute(4),
+                'pin_expires_at' => null,
+                'created_by' => $brainUser->id,
+            ]
+        );
 
         // Seed 90-Minute Run Sheet segments on the active event
         if ($activeEvent->rosters()->count() === 0) {
@@ -481,21 +617,48 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Seed Attendance & Shepherd Radar Follow-Up
-        foreach (array_merge(array_values($vitalUsers), $partUsers) as $idx => $member) {
-            $status = ($idx === 8) ? 'absent' : 'present';
-            EventAttendance::query()->updateOrCreate(
-                [
-                    'event_id' => $activeEvent->id,
-                    'user_id' => $member->id,
-                ],
-                [
-                    'cell_id' => $fcRndCell->id,
-                    'status' => $status,
-                    'checked_in_at' => $status === 'present' ? $activeEvent->scheduled_at : null,
-                    'notes' => $status === 'absent' ? 'Out of town for family matter — scheduled for hospitality check-in' : null,
-                ]
-            );
+        // Seed 3-Month Attendance Records across all 3 tiers (`Vital`, `Part`, `Participant`)
+        $pastEvents = [$event10, $event11, $event12, $event13, $event14, $activeEvent];
+        $allSeededMembers = array_merge(array_values($vitalUsers), $partUsers, $participantUsers);
+
+        foreach ($pastEvents as $evIdx => $ev) {
+            foreach ($allSeededMembers as $member) {
+                $joinedAt = $member->effectiveJoinedAt();
+                if ($joinedAt->copy()->startOfDay()->gt($ev->scheduled_at->copy()->endOfDay())) {
+                    continue;
+                }
+
+                $status = 'present';
+                // Create realistic variation for Shepherd Radar Top 5 & Bottom 5
+                if ($member->tier === UserTier::Part) {
+                    if ($member->name === 'Kezia Putri' && $evIdx >= 2) {
+                        $status = 'absent';
+                    } elseif ($member->name === 'Michael Hendrawan' && $evIdx % 2 === 1) {
+                        $status = 'absent';
+                    } elseif ($member->name === 'Samuel Gunawan' && $evIdx === 4) {
+                        $status = 'excused';
+                    }
+                } elseif ($member->tier === UserTier::Participant) {
+                    if ($member->name === 'Andrew Halim' && $evIdx >= 3) {
+                        $status = 'absent';
+                    } elseif ($member->name === 'Tasya Salsabila' && $evIdx === 3) {
+                        $status = 'absent';
+                    }
+                }
+
+                EventAttendance::query()->updateOrCreate(
+                    [
+                        'event_id' => $ev->id,
+                        'user_id' => $member->id,
+                    ],
+                    [
+                        'cell_id' => $fcRndCell->id,
+                        'status' => $status,
+                        'checked_in_by' => $hospitalityUser->id,
+                        'checked_in_at' => $status === 'present' ? $ev->scheduled_at : null,
+                    ]
+                );
+            }
         }
 
         if ($fcRndCell->prayerCareFollowUps()->count() === 0 && isset($partUsers[3])) {
@@ -504,9 +667,9 @@ class DatabaseSeeder extends Seeder
                 'member_id' => $partUsers[3]->id,
                 'assigned_to' => $hospitalityUser->id,
                 'triggered_by_event_id' => $activeEvent->id,
-                'reason' => 'Missed Gathering #15 — Send warm coffee check-in & prayer note',
+                'reason' => 'Absen pada Gathering #15 — Hubungi via WhatsApp untuk doa & sapaan hangat',
                 'status' => 'in_progress',
-                'notes' => 'Hands & Feet team reached out via WhatsApp; scheduling mid-week catch-up.',
+                'notes' => 'Tim Hands & Feet sudah menyapa melalui WhatsApp.',
             ]);
         }
     }

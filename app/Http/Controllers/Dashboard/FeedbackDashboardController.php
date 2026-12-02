@@ -3,34 +3,25 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Powers the Authenticated Leader / Nervous System Overview Dashboard (`/dashboard`),
- *          Feedback Data Page (`/feedback-data`), and Event List Page (`/events`).
- * Domain Context: Stewarded by the Nervous System (IT Team) and Brain (Leader).
- *                 Provides:
- *                 1. General Cell Overview Dashboard with filterable KPIs & Recharts visualizations
- *                    (Events, Members, Feedback Satisfaction, and Virtual Fund Balances).
- *                 2. Active 4-Digit PIN Banner & Quick Session Generator.
- *                 3. Dedicated Feedback Data Page with multi-dimensional filtering and 1-click triage.
- *                 4. Dedicated Event List Page with event creation, filtering, and PIN management.
- * Key Dependencies: `QuickCreateEventSessionRequest`, `GenerateEventPinAction`, `Event`, `Feedback`, `User`, `FinanceFund`.
+ * Purpose: Powers the Authenticated Vital Overview Dashboard (`/dashboard`),
+ *          Feedback Data Page (`/feedback-data`), and Event Feedback PIN/Triage endpoints.
+ * Domain Context: Accessible strictly to `Vital` members (`EnsureVitalTier`).
+ *                 Uses dynamic `EventType` records and 3-tier member counts (`Participant`, `Part`, `Vital`).
+ * Key Dependencies: `GenerateEventPinAction`, `Event`, `EventType`, `Feedback`, `User`, `FinanceFund`.
  */
 
 namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\GenerateEventPinAction;
-use App\Enums\EventStatus;
-use App\Enums\EventType;
 use App\Enums\FeedbackCategory;
 use App\Enums\UserTier;
-use App\Enums\VitalOrgan;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Events\QuickCreateEventSessionRequest;
 use App\Models\Cell;
 use App\Models\Event;
+use App\Models\EventType;
 use App\Models\Feedback;
 use App\Models\FinanceFund;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -52,7 +43,7 @@ class FeedbackDashboardController extends Controller
     }
 
     /**
-     * Build the Active PIN Session payload for the banner.
+     * Build the Active PIN Session payload for the dashboard shortcut & banner.
      *
      * @return array<string, mixed>|null
      */
@@ -65,8 +56,8 @@ class FeedbackDashboardController extends Controller
         return [
             'id' => $event->id,
             'title' => $event->title,
-            'type' => $event->type->value,
-            'type_label' => $event->type->label(),
+            'type' => (string) ($event->event_type_id ?? ''),
+            'type_label' => $event->eventTypeName(),
             'event_date_formatted' => $event->scheduled_at->format('d M Y · H:i') . ' WIB',
             'feedback_pin' => $event->feedback_pin,
             'pin_expires_at' => $event->pin_expires_at?->toIso8601String(),
@@ -86,13 +77,17 @@ class FeedbackDashboardController extends Controller
      */
     public function index(Request $request): Response
     {
+        $user = $request->user();
+        abort_unless($user !== null && $user->isVital(), 403);
+
         $cell = $this->resolveCell($request);
 
         $eventTypeFilter = (string) $request->query('event_type', 'all');
         $periodFilter = (string) $request->query('period', 'all');
 
-        // Unfiltered events for active PIN banner
+        // Unfiltered events for active PIN banner/shortcut
         $allEvents = Event::query()
+            ->with('eventType')
             ->orderByDesc('scheduled_at')
             ->orderByDesc('id')
             ->get();
@@ -103,17 +98,20 @@ class FeedbackDashboardController extends Controller
 
         // Filtered events query for overview metrics & charts
         $eventsQuery = Event::query()
+            ->with('eventType')
             ->withCount('feedbacks')
             ->withAvg('feedbacks', 'rating');
 
-        if ($eventTypeFilter !== 'all' && EventType::tryFrom($eventTypeFilter) !== null) {
-            $eventsQuery->where('type', $eventTypeFilter);
+        if ($eventTypeFilter !== 'all' && is_numeric($eventTypeFilter)) {
+            $eventsQuery->where('event_type_id', (int) $eventTypeFilter);
         }
 
         if ($periodFilter === '7d') {
             $eventsQuery->where('scheduled_at', '>=', now()->subDays(7));
         } elseif ($periodFilter === '30d') {
             $eventsQuery->where('scheduled_at', '>=', now()->subDays(30));
+        } elseif ($periodFilter === '90d') {
+            $eventsQuery->where('scheduled_at', '>=', now()->subDays(90));
         }
 
         $filteredEvents = $eventsQuery
@@ -132,10 +130,15 @@ class FeedbackDashboardController extends Controller
         $unreviewedCount = (clone $feedbacksQuery)->where('is_reviewed', false)->count();
         $prayerCareCount = (clone $feedbacksQuery)->where('needs_prayer_care', true)->count();
 
-        // General cell metrics (members & virtual funds)
-        $totalMembers = User::query()->where('is_active', true)->count();
-        $vitalMembers = User::query()->where('is_active', true)->where('tier', UserTier::Vital->value)->count();
-        $partMembers = User::query()->where('is_active', true)->where('tier', UserTier::Part->value)->count();
+        // General cell metrics (3-tier active members & virtual funds)
+        $activeUsersQuery = User::query()
+            ->when($user->cell_id !== null, static fn ($q) => $q->forCell($user->cell_id))
+            ->where('is_active', true);
+
+        $totalMembers = (clone $activeUsersQuery)->count();
+        $vitalMembers = (clone $activeUsersQuery)->where('tier', UserTier::Vital->value)->count();
+        $partMembers = (clone $activeUsersQuery)->where('tier', UserTier::Part->value)->count();
+        $participantMembers = (clone $activeUsersQuery)->where('tier', UserTier::Participant->value)->count();
         $totalFundsBalance = (float) FinanceFund::query()->sum('cached_balance');
 
         // Recharts Trend Visualization across filtered events (chronological)
@@ -147,7 +150,7 @@ class FeedbackDashboardController extends Controller
                 'event_id' => $event->id,
                 'short_label' => Str::limit($event->title, 22),
                 'title' => $event->title,
-                'type_label' => $event->type->label(),
+                'type_label' => $event->eventTypeName(),
                 'event_date' => $event->scheduled_at->format('d M'),
                 'average_rating' => $event->feedbacks_avg_rating !== null
                     ? round((float) $event->feedbacks_avg_rating, 2)
@@ -174,8 +177,18 @@ class FeedbackDashboardController extends Controller
             ->values()
             ->all();
 
+        $eventTypeOptions = EventType::query()
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->get()
+            ->map(static fn (EventType $type): array => [
+                'value' => (string) $type->id,
+                'label' => $type->name,
+            ])
+            ->all();
+
         return Inertia::render('dashboard', [
-            'cellName' => $cell?->name ?? 'Family Care',
+            'cellName' => $cell?->name ?? 'FC',
             'activePinSession' => $this->formatActivePinSession($activePinEvent),
             'overviewKpis' => [
                 'total_events' => $filteredEvents->count(),
@@ -183,6 +196,7 @@ class FeedbackDashboardController extends Controller
                 'total_members' => $totalMembers,
                 'vital_members' => $vitalMembers,
                 'part_members' => $partMembers,
+                'participant_members' => $participantMembers,
                 'total_feedbacks' => $totalFeedbacks,
                 'average_rating' => $averageRating,
                 'unreviewed_count' => $unreviewedCount,
@@ -191,7 +205,7 @@ class FeedbackDashboardController extends Controller
             ],
             'trendSeries' => $trendSeries,
             'categoryBreakdown' => $categoryBreakdown,
-            'eventTypes' => EventType::options(),
+            'eventTypes' => $eventTypeOptions,
             'filters' => [
                 'event_type' => $eventTypeFilter,
                 'period' => $periodFilter,
@@ -209,6 +223,9 @@ class FeedbackDashboardController extends Controller
      */
     public function feedbackData(Request $request): Response
     {
+        $user = $request->user();
+        abort_unless($user !== null && $user->isVital(), 403);
+
         $cell = $this->resolveCell($request);
 
         $eventIdFilter = (string) $request->query('event_id', 'all');
@@ -218,6 +235,7 @@ class FeedbackDashboardController extends Controller
         $searchFilter = trim((string) $request->query('search', ''));
 
         $events = Event::query()
+            ->with('eventType')
             ->withCount('feedbacks')
             ->withAvg('feedbacks', 'rating')
             ->orderByDesc('scheduled_at')
@@ -236,7 +254,7 @@ class FeedbackDashboardController extends Controller
             ->where('is_reviewed', false)
             ->count();
 
-        $filteredQuery = Feedback::query()->with('event');
+        $filteredQuery = Feedback::query()->with(['event.eventType']);
 
         if ($eventIdFilter !== 'all' && is_numeric($eventIdFilter)) {
             $filteredQuery->where('event_id', (int) $eventIdFilter);
@@ -274,7 +292,7 @@ class FeedbackDashboardController extends Controller
                 'id' => $feedback->id,
                 'event_id' => $feedback->event_id,
                 'event_title' => $feedback->event?->title ?? 'Sesi Family Care',
-                'event_type_label' => $feedback->event?->type?->label() ?? 'Regular',
+                'event_type_label' => $feedback->event?->eventTypeName() ?? 'Regular',
                 'event_date' => $feedback->event?->scheduled_at?->format('d M Y') ?? '-',
                 'rating' => $feedback->rating,
                 'category' => $feedback->category->value,
@@ -293,8 +311,8 @@ class FeedbackDashboardController extends Controller
             ->map(static fn (Event $event): array => [
                 'id' => $event->id,
                 'title' => $event->title,
-                'type' => $event->type->value,
-                'type_label' => $event->type->label(),
+                'type' => (string) ($event->event_type_id ?? ''),
+                'type_label' => $event->eventTypeName(),
                 'scheduled_at' => $event->scheduled_at->toIso8601String(),
                 'event_date_formatted' => $event->scheduled_at->format('d M Y'),
                 'feedback_pin' => $event->feedback_pin,
@@ -308,7 +326,7 @@ class FeedbackDashboardController extends Controller
             ->all();
 
         return Inertia::render('FeedbackData/Index', [
-            'cellName' => $cell?->name ?? 'Family Care',
+            'cellName' => $cell?->name ?? 'FC',
             'kpis' => [
                 'total_feedbacks' => $totalFeedbacksCount,
                 'average_rating' => $averageSatisfaction,
@@ -331,136 +349,19 @@ class FeedbackDashboardController extends Controller
     }
 
     // =========================================================================
-    // 3. EVENT LIST PAGE (`GET /events`)
-    // =========================================================================
-
-    /**
-     * Render the dedicated Event List page with event creation, filtering, and card/table view.
-     */
-    public function events(Request $request): Response
-    {
-        $cell = $this->resolveCell($request);
-
-        $typeFilter = (string) $request->query('type', 'all');
-        $pinStatusFilter = (string) $request->query('pin_status', 'all');
-        $searchFilter = trim((string) $request->query('search', ''));
-
-        $eventsQuery = Event::query()
-            ->withCount('feedbacks')
-            ->withAvg('feedbacks', 'rating');
-
-        if ($typeFilter !== 'all' && EventType::tryFrom($typeFilter) !== null) {
-            $eventsQuery->where('type', $typeFilter);
-        }
-
-        if ($pinStatusFilter === 'active') {
-            $eventsQuery->whereNotNull('pin_expires_at')->where('pin_expires_at', '>', now());
-        } elseif ($pinStatusFilter === 'expired') {
-            $eventsQuery->where(static function ($q): void {
-                $q->whereNull('pin_expires_at')->orWhere('pin_expires_at', '<=', now());
-            });
-        }
-
-        if ($searchFilter !== '') {
-            $eventsQuery->where(static function ($q) use ($searchFilter): void {
-                $q->where('title', 'like', "%{$searchFilter}%")
-                    ->orWhere('location', 'like', "%{$searchFilter}%")
-                    ->orWhere('feedback_pin', 'like', "%{$searchFilter}%");
-            });
-        }
-
-        $events = $eventsQuery
-            ->orderByDesc('scheduled_at')
-            ->orderByDesc('id')
-            ->get()
-            ->map(static fn (Event $event): array => [
-                'id' => $event->id,
-                'title' => $event->title,
-                'type' => $event->type->value,
-                'type_label' => $event->type->label(),
-                'status' => $event->status->value,
-                'status_label' => $event->status->label(),
-                'scheduled_at' => $event->scheduled_at->toIso8601String(),
-                'event_date_formatted' => $event->scheduled_at->format('d M Y · H:i') . ' WIB',
-                'duration_minutes' => $event->duration_minutes,
-                'location' => $event->location,
-                'feedback_pin' => $event->feedback_pin,
-                'pin_expires_formatted' => $event->pin_expires_at?->format('d M Y, H:i') . ' WIB',
-                'is_pin_active' => $event->isPinActive(),
-                'feedbacks_count' => (int) $event->feedbacks_count,
-                'average_rating' => $event->feedbacks_avg_rating !== null
-                    ? round((float) $event->feedbacks_avg_rating, 2)
-                    : null,
-                'feedback_url' => url('/feedback?pin=' . $event->feedback_pin),
-            ])
-            ->all();
-
-        return Inertia::render('Events/Index', [
-            'cellName' => $cell?->name ?? 'Family Care',
-            'events' => $events,
-            'eventTypes' => EventType::options(),
-            'filters' => [
-                'type' => $typeFilter,
-                'pin_status' => $pinStatusFilter,
-                'search' => $searchFilter,
-            ],
-            'flashStatus' => $request->session()->get('status'),
-        ]);
-    }
-
-    // =========================================================================
-    // 4. QUICK SESSION & 24-HOUR 4-DIGIT PIN GENERATOR (`POST /dashboard/events/quick`)
-    // =========================================================================
-
-    /**
-     * Create a new Event Session and generate a unique 4-digit PIN valid for 24 hours.
-     */
-    public function storeQuickEvent(
-        QuickCreateEventSessionRequest $request,
-        GenerateEventPinAction $pinAction
-    ): RedirectResponse {
-        $validated = $request->validated();
-        $user = $request->user();
-        $eventType = EventType::from((string) $validated['type']);
-        $scheduledAt = Carbon::parse((string) $validated['event_date'])->setTime(19, 0);
-
-        $pin = $pinAction->execute(4);
-
-        $event = Event::query()->create([
-            'cell_id' => $user?->cell_id,
-            'title' => trim((string) $validated['title']),
-            'type' => $eventType,
-            'status' => EventStatus::Ongoing,
-            'scheduled_at' => $scheduledAt,
-            'duration_minutes' => $eventType->defaultDurationMinutes(),
-            'location' => ! empty($validated['location'])
-                ? trim((string) $validated['location'])
-                : 'Basecamp History Maker',
-            'feedback_pin' => $pin,
-            'pin_expires_at' => now()->addHours(24),
-            'created_by' => $user?->id,
-        ]);
-
-        $targetRoute = str_contains((string) url()->previous(), '/events')
-            ? 'events.index'
-            : 'dashboard';
-
-        return redirect()
-            ->route($targetRoute)
-            ->with('status', "Sesi \"{$event->title}\" berhasil dibuat dengan PIN aktif: {$pin} (berlaku 24 jam).");
-    }
-
-    // =========================================================================
-    // 5. REGENERATE 4-DIGIT PIN (`POST /dashboard/events/{event}/regenerate-pin`)
+    // 3. REGENERATE & EXPIRE 4-DIGIT PIN (`Vital` Only)
     // =========================================================================
 
     /**
      * Regenerate a fresh 4-digit numeric PIN valid for the next 24 hours on an existing Event.
      */
     public function regeneratePin(
+        Request $request,
         Event $event,
         GenerateEventPinAction $pinAction
     ): RedirectResponse {
+        abort_unless($request->user()?->isVital() ?? false, 403);
+
         $newPin = $pinAction->execute(4);
 
         $event->update([
@@ -470,59 +371,36 @@ class FeedbackDashboardController extends Controller
 
         return redirect()
             ->back()
-            ->with('status', "PIN baru {$newPin} berhasil di-generate untuk \"{$event->title}\" (berlaku 24 jam).");
+            ->with('status', "PIN baru {$newPin} berhasil dibuat untuk \"{$event->title}\" (berlaku 24 jam).");
     }
-
-    // =========================================================================
-    // 6. MANUALLY EXPIRE 4-DIGIT PIN (`POST /dashboard/events/{event}/expire-pin`)
-    // =========================================================================
 
     /**
      * Manually expire an Event's 4-digit PIN immediately.
      */
-    public function expirePin(Event $event): RedirectResponse
+    public function expirePin(Request $request, Event $event): RedirectResponse
     {
+        abort_unless($request->user()?->isVital() ?? false, 403);
+
         $event->update([
             'pin_expires_at' => now()->subMinute(),
         ]);
 
         return redirect()
             ->back()
-            ->with('status', "PIN untuk \"{$event->title}\" telah dinonaktifkan (expired).");
+            ->with('status', "PIN untuk \"{$event->title}\" telah dinonaktifkan.");
     }
 
     // =========================================================================
-    // 7. DELETE EVENT (`DELETE /events/{event}` — Brain Only)
-    // =========================================================================
-
-    /**
-     * Delete an Event session (restricted strictly to the Brain / Cell Leader role).
-     */
-    public function destroyEvent(Request $request, Event $event): RedirectResponse
-    {
-        abort_unless(
-            $request->user()?->vital_organ === VitalOrgan::Brain,
-            403,
-            'Hanya Brain (Cell Leader) yang berwenang menghapus sesi acara.'
-        );
-
-        $title = $event->title;
-        $event->delete();
-
-        return redirect()
-            ->route('events.index')
-            ->with('status', "Sesi acara \"{$title}\" beserta data feedback terkait telah dihapus.");
-    }
-
-    // =========================================================================
-    // 6. 1-CLICK FEEDBACK TRIAGE TOGGLE (`PATCH /dashboard/feedbacks/{feedback}/toggle-review`)
+    // 4. 1-CLICK FEEDBACK TRIAGE TOGGLE (`Vital` Only)
     // =========================================================================
 
     /**
      * Toggle `is_reviewed` between `Belum Dibahas` (`false`) and `Sudah Dievaluasi` (`true`).
      */
-    public function toggleReview(Feedback $feedback): RedirectResponse
+    public function toggleReview(Request $request, Feedback $feedback): RedirectResponse
     {
+        abort_unless($request->user()?->isVital() ?? false, 403);
+
         $newState = ! $feedback->is_reviewed;
 
         $feedback->update([

@@ -1,35 +1,32 @@
 /**
- * Purpose: Dedicated Event List Page (`/events`) for FC Leaders & Lungs/Nervous System.
- * Domain Context: Provides the "Buat Sesi Acara" modal trigger (moved from Dashboard) to create
- *                 a new event with a 24h 4-digit PIN, followed by the full event list with
- *                 filters (type, PIN status, search), Card/Table view toggle, and 3-action
- *                 controls (`Regenerate PIN`, `Expire PIN`, and `Buka Form`).
- * Key Dependencies: @inertiajs/react, @/layouts/AuthenticatedLayout, @/components/shared/ViewModeToggle
+ * Purpose: Unified Event Hub Index Page (`/events`).
+ * Domain Context: Displays events split into "Acara Akan Datang" (`published` + `draft` badge for Vital)
+ *                 and "Arsip Acara Selesai" (`completed`), filterable by dynamic Event Type.
+ *                 Grants `Brain` & `Hands & Feet` modals to create events and manage dynamic Event Types.
+ * Key Dependencies: @inertiajs/react, @/layouts/AuthenticatedLayout, lucide-react
  */
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
-    Ban,
+    Archive,
+    CalendarDays,
     CalendarPlus,
     CheckCircle2,
-    ExternalLink,
+    Clock,
     Filter,
-    KeyRound,
+    FolderOpen,
+    Image as ImageIcon,
     MapPin,
-    MessageSquareHeart,
-    RefreshCw,
+    Power,
     Search,
+    Settings2,
     Star,
-    Trash2,
+    Users,
 } from 'lucide-react';
 import * as React from 'react';
 
-import {
-    type QuickEventFormData,
-    QuickEventFormFields,
-} from '@/components/events/QuickEventFormFields';
+import InputError from '@/components/input-error';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { type ViewMode, ViewModeToggle } from '@/components/shared/ViewModeToggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,113 +42,96 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout';
-import type { EventListFilters, EventListItem, EventTypeOption, SharedData } from '@/types';
+import type {
+    EventHubFilters,
+    EventHubListItem,
+    EventStatusValue,
+    EventTypeItem,
+} from '@/types';
 
 export interface EventsIndexProps {
     cellName: string;
-    events: EventListItem[];
-    eventTypes: EventTypeOption[];
-    filters: EventListFilters;
+    upcomingEvents: EventHubListItem[];
+    completedEvents: EventHubListItem[];
+    activeEventTypes: EventTypeItem[];
+    allEventTypes: EventTypeItem[];
+    permissions: {
+        is_vital: boolean;
+        can_manage_events: boolean;
+    };
+    filters: EventHubFilters;
     flashStatus?: string | null;
 }
 
+type CreateEventFormData = {
+    title: string;
+    event_type_id: string;
+    status: EventStatusValue;
+    scheduled_at: string;
+    duration_minutes: number;
+    location: string;
+    description: string;
+    poster: File | null;
+};
+
 /**
- * Event List Page with Create Event Modal, filters, Card / Table view toggle, and 3-button PIN actions.
+ * Unified Event Hub Index adhering strictly to Calm Editorial Neutral.
  */
 export default function EventsIndex({
-    cellName = 'Family Care',
-    events = [],
-    eventTypes = [],
+    cellName = 'FC',
+    upcomingEvents = [],
+    completedEvents = [],
+    activeEventTypes = [],
+    allEventTypes = [],
+    permissions,
     filters,
     flashStatus,
 }: EventsIndexProps): React.ReactElement {
-    const { auth } = usePage<SharedData>().props;
-    const isBrain = auth?.user?.vital_organ === 'brain';
+    const isVital = permissions?.is_vital ?? false;
+    const canManageEvents = permissions?.can_manage_events ?? false;
 
-    const [viewMode, setViewMode] = React.useState<ViewMode>('cards');
-    const [isCreateModalOpen, setIsCreateModalOpen] = React.useState<boolean>(false);
-    const [regeneratingId, setRegeneratingId] = React.useState<number | null>(null);
-    const [expiringId, setExpiringId] = React.useState<number | null>(null);
-    const [eventToDelete, setEventToDelete] = React.useState<EventListItem | null>(null);
-    const [deletingEvent, setDeletingEvent] = React.useState<boolean>(false);
+    const defaultScheduledAt = React.useMemo(() => {
+        const now = new Date();
+        now.setHours(19, 0, 0, 0);
+        const pad = (n: number): string => String(n).padStart(2, '0');
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T19:00`;
+    }, []);
+
     const [searchInput, setSearchInput] = React.useState<string>(filters?.search ?? '');
+    const [isCreateModalOpen, setIsCreateModalOpen] = React.useState<boolean>(false);
+    const [isTypesModalOpen, setIsTypesModalOpen] = React.useState<boolean>(false);
+    const [togglingTypeId, setTogglingTypeId] = React.useState<number | null>(null);
 
-    const todayIsoDate = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
-
-    const createEventForm = useForm<QuickEventFormData>({
+    const createForm = useForm<CreateEventFormData>({
         title: '',
-        type: eventTypes[0]?.value ?? 'regular',
-        event_date: todayIsoDate,
+        event_type_id: activeEventTypes[0]?.id ? String(activeEventTypes[0].id) : '',
+        status: 'published',
+        scheduled_at: defaultScheduledAt,
+        duration_minutes: 90,
         location: 'Basecamp History Maker',
+        description: '',
+        poster: null,
     });
 
-    const handleCreateEvent = (e: React.FormEvent<HTMLFormElement>): void => {
-        e.preventDefault();
-        createEventForm.post(route('dashboard.events.quick-store'), {
-            preserveScroll: true,
-            onSuccess: () => {
-                setIsCreateModalOpen(false);
-                createEventForm.reset('title');
-            },
-        });
-    };
+    const newTypeForm = useForm<{ name: string }>({
+        name: '',
+    });
 
-    const handleRegeneratePin = (eventId: number): void => {
-        setRegeneratingId(eventId);
-        router.post(
-            route('dashboard.events.regenerate-pin', eventId),
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => setRegeneratingId(null),
-            },
-        );
-    };
-
-    const handleExpirePin = (eventId: number): void => {
-        setExpiringId(eventId);
-        router.post(
-            route('dashboard.events.expire-pin', eventId),
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => setExpiringId(null),
-            },
-        );
-    };
-
-    const handleConfirmDelete = (): void => {
-        if (!eventToDelete) {
-            return;
-        }
-        setDeletingEvent(true);
-        router.delete(route('events.destroy', eventToDelete.id), {
-            preserveScroll: true,
-            onFinish: () => {
-                setDeletingEvent(false);
-                setEventToDelete(null);
-            },
-        });
-    };
-
-    const applyFilters = (overrides: Partial<EventListFilters>): void => {
-        const nextFilters: EventListFilters = {
-            type: overrides.type ?? filters?.type ?? 'all',
-            pin_status: overrides.pin_status ?? filters?.pin_status ?? 'all',
+    const applyFilters = (overrides: Partial<EventHubFilters>): void => {
+        const next: EventHubFilters = {
+            event_type_id: overrides.event_type_id ?? filters?.event_type_id ?? 'all',
             search: overrides.search !== undefined ? overrides.search : searchInput,
         };
 
         router.get(
             route('events.index'),
             {
-                type: nextFilters.type === 'all' ? undefined : nextFilters.type,
-                pin_status: nextFilters.pin_status === 'all' ? undefined : nextFilters.pin_status,
-                search: nextFilters.search.trim() !== '' ? nextFilters.search.trim() : undefined,
+                event_type_id: next.event_type_id === 'all' ? undefined : next.event_type_id,
+                search: next.search.trim() !== '' ? next.search.trim() : undefined,
             },
             {
                 preserveState: true,
@@ -161,81 +141,168 @@ export default function EventsIndex({
         );
     };
 
-    const hasActiveFilters =
-        filters?.type !== 'all' ||
-        filters?.pin_status !== 'all' ||
-        (filters?.search ?? '') !== '';
+    const handleCreateEvent = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        createForm.post(route('events.store'), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setIsCreateModalOpen(false);
+                createForm.reset('title', 'description', 'poster');
+            },
+        });
+    };
+
+    const handleCreateEventType = (e: React.FormEvent<HTMLFormElement>): void => {
+        e.preventDefault();
+        newTypeForm.post(route('event-types.store'), {
+            preserveScroll: true,
+            onSuccess: () => {
+                newTypeForm.reset();
+            },
+        });
+    };
+
+    const handleToggleEventType = (type: EventTypeItem): void => {
+        setTogglingTypeId(type.id);
+        router.patch(
+            route('event-types.update', type.id),
+            { is_active: !type.is_active },
+            {
+                preserveScroll: true,
+                onFinish: () => setTogglingTypeId(null),
+            },
+        );
+    };
+
+    const renderStatusBadge = (status: EventStatusValue, label: string): React.ReactElement => {
+        if (status === 'draft') {
+            return <Badge variant="warning">{label}</Badge>;
+        }
+        if (status === 'published') {
+            return <Badge variant="indigo">{label}</Badge>;
+        }
+        return <Badge variant="success">{label}</Badge>;
+    };
+
+    const renderEventCard = (event: EventHubListItem): React.ReactElement => (
+        <Link key={event.id} href={route('events.show', event.id)} className="group block">
+            <Card interactive className="flex h-full flex-col justify-between overflow-hidden">
+                <div>
+                    <CardBanner>
+                        <span className="truncate font-mono text-[11px] font-medium text-[#475569]">
+                            {event.event_type_name}
+                        </span>
+                        {renderStatusBadge(event.status, event.status_label)}
+                    </CardBanner>
+
+                    {event.poster_url ? (
+                        <div className="aspect-[16/9] w-full overflow-hidden border-b border-[#F1F5F9] bg-[#F8FAFC]">
+                            <img
+                                src={event.poster_url}
+                                alt={`Poster ${event.title}`}
+                                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                            />
+                        </div>
+                    ) : (
+                        <div className="flex aspect-[16/9] w-full flex-col items-center justify-center border-b border-[#F1F5F9] bg-[#F8FAFC] px-4 text-center">
+                            <ImageIcon className="mb-1.5 h-6 w-6 text-[#CBD5E1]" />
+                            <span className="font-mono text-[11px] text-[#94A3B8]">
+                                {event.event_type_name}
+                            </span>
+                        </div>
+                    )}
+
+                    <CardContent className="space-y-2.5 pt-4">
+                        <h3 className="line-clamp-2 font-heading text-base font-semibold text-[#0F172A] group-hover:text-[#4F46E5]">
+                            {event.title}
+                        </h3>
+
+                        {event.description && (
+                            <p className="line-clamp-2 text-xs leading-relaxed text-[#64748B]">
+                                {event.description}
+                            </p>
+                        )}
+
+                        <div className="space-y-1 pt-1 text-xs text-[#475569]">
+                            <div className="flex items-center gap-1.5">
+                                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                                <span>{event.event_date_formatted}</span>
+                            </div>
+                            {event.location && (
+                                <div className="flex items-center gap-1.5">
+                                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
+                                    <span className="truncate">{event.location}</span>
+                                </div>
+                            )}
+                        </div>
+                    </CardContent>
+                </div>
+
+                <CardFooter className="justify-between">
+                    <div className="flex items-center gap-3 font-mono text-[11px] text-[#64748B]">
+                        <span className="inline-flex items-center gap-1">
+                            <Users className="h-3.5 w-3.5" />
+                            <span>{event.present_count} hadir</span>
+                        </span>
+                        {event.photos_count > 0 && (
+                            <span className="inline-flex items-center gap-1">
+                                <ImageIcon className="h-3.5 w-3.5" />
+                                <span>{event.photos_count} foto</span>
+                            </span>
+                        )}
+                    </div>
+
+                    {isVital && (
+                        <div className="flex items-center gap-2 font-mono text-[11px]">
+                            {event.average_rating !== null && (
+                                <span className="inline-flex items-center gap-1 text-[#1E293B]">
+                                    <Star className="h-3.5 w-3.5 fill-[#4F46E5] text-[#4F46E5]" />
+                                    <span>{event.average_rating.toFixed(1)}</span>
+                                </span>
+                            )}
+                            {event.is_pin_active && event.feedback_pin && (
+                                <Badge variant="indigo">PIN {event.feedback_pin}</Badge>
+                            )}
+                        </div>
+                    )}
+                </CardFooter>
+            </Card>
+        </Link>
+    );
 
     return (
         <AuthenticatedLayout cellName={cellName}>
-            <Head title={`Event List — ${cellName}`} />
+            <Head title="Pusat Acara" />
 
-            <div className="space-y-6">
+            <div className="space-y-8">
                 <PageHeader
-                    title="Daftar Sesi Acara"
-                    description="Buat sesi acara baru dengan PIN 4-digit 24 jam, serta kelola seluruh jadwal dan status PIN acara."
+                    title="Pusat Acara & Dokumentasi"
+                    description="Lihat jadwal acara komsel, bagikan poster ke WhatsApp, catat kehadiran, dan simpan arsip dokumentasi."
                     actions={
-                        <div className="flex flex-wrap items-center gap-3">
-                            <ViewModeToggle value={viewMode} onChange={setViewMode} />
-
-                            <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
-                                <DialogTrigger asChild>
-                                    <Button variant="default">
-                                        <CalendarPlus className="h-4 w-4" />
-                                        <span>Buat Sesi Acara</span>
-                                    </Button>
-                                </DialogTrigger>
-
-                                <DialogContent className="border-[#E2E8F0] bg-white sm:max-w-lg">
-                                    <DialogHeader>
-                                        <DialogTitle className="font-heading text-lg font-bold text-[#0F172A]">
-                                            Buat Sesi Acara & Generate PIN 4-Digit
-                                        </DialogTitle>
-                                        <DialogDescription className="text-xs text-[#64748B]">
-                                            Buat sesi komsel baru dan terbitkan kode PIN 4 angka yang aktif selama 24 jam
-                                            untuk form feedback anonim anggota.
-                                        </DialogDescription>
-                                    </DialogHeader>
-
-                                    <form onSubmit={handleCreateEvent} className="space-y-4 pt-2">
-                                        <QuickEventFormFields
-                                            data={createEventForm.data}
-                                            errors={createEventForm.errors}
-                                            eventTypes={eventTypes}
-                                            onChange={(field, value) => createEventForm.setData(field, value)}
-                                            idPrefix="events-modal"
-                                        />
-
-                                        <DialogFooter className="pt-2">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={() => setIsCreateModalOpen(false)}
-                                            >
-                                                Batal
-                                            </Button>
-                                            <Button type="submit" disabled={createEventForm.processing}>
-                                                <KeyRound className="h-4 w-4" />
-                                                <span>
-                                                    {createEventForm.processing
-                                                        ? 'Membuat PIN...'
-                                                        : 'Simpan & Generate PIN'}
-                                                </span>
-                                            </Button>
-                                        </DialogFooter>
-                                    </form>
-                                </DialogContent>
-                            </Dialog>
-                        </div>
+                        canManageEvents ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setIsTypesModalOpen(true)}
+                                >
+                                    <Settings2 className="h-4 w-4" />
+                                    <span>Jenis Acara</span>
+                                </Button>
+                                <Button type="button" onClick={() => setIsCreateModalOpen(true)}>
+                                    <CalendarPlus className="h-4 w-4" />
+                                    <span>Buat Acara Baru</span>
+                                </Button>
+                            </div>
+                        ) : undefined
                     }
                 />
 
                 {flashStatus && (
-                    <div className="flex items-center justify-between rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm text-[#047857]">
-                        <div className="flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 shrink-0" />
-                            <span className="font-medium">{flashStatus}</span>
-                        </div>
+                    <div className="flex items-center gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm text-[#047857]">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span className="font-medium">{flashStatus}</span>
                     </div>
                 )}
 
@@ -244,395 +311,330 @@ export default function EventsIndex({
                     <CardBanner>
                         <span className="inline-flex items-center gap-1.5">
                             <Filter className="h-3.5 w-3.5 text-[#64748B]" />
-                            <span>FILTER DAFTAR ACARA</span>
+                            <span>FILTER ACARA</span>
                         </span>
-                        <span>MENAMPILKAN {events.length} ACARA</span>
+                        <span className="font-mono text-[11px] text-[#64748B]">
+                            {upcomingEvents.length + completedEvents.length} ACARA DITEMUKAN
+                        </span>
                     </CardBanner>
-
                     <CardContent className="pt-4 pb-4">
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-                            <div className="md:col-span-4">
-                                <Label
-                                    htmlFor="event-filter-type"
-                                    className="mb-1 block font-mono text-[11px] text-[#64748B]"
-                                >
+                        <div className="flex flex-col gap-3 md:flex-row md:items-end">
+                            <div className="w-full md:w-64">
+                                <Label htmlFor="event-type-filter" className="mb-1 block font-mono text-[11px] text-[#64748B]">
                                     JENIS ACARA
                                 </Label>
                                 <select
-                                    id="event-filter-type"
-                                    value={filters?.type ?? 'all'}
-                                    onChange={(e) => applyFilters({ type: e.target.value })}
+                                    id="event-type-filter"
+                                    value={filters?.event_type_id ?? 'all'}
+                                    onChange={(e) => applyFilters({ event_type_id: e.target.value })}
                                     className="flex h-9 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-1 text-xs text-[#1E293B] focus:border-[#4F46E5] focus:outline-none"
                                 >
                                     <option value="all">Semua Jenis Acara</option>
-                                    {eventTypes.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>
-                                            {opt.label}
+                                    {allEventTypes.map((type) => (
+                                        <option key={type.id} value={String(type.id)}>
+                                            {type.name} {!type.is_active ? '(Nonaktif)' : ''}
                                         </option>
                                     ))}
                                 </select>
                             </div>
 
-                            <div className="md:col-span-3">
-                                <Label
-                                    htmlFor="event-filter-pin"
-                                    className="mb-1 block font-mono text-[11px] text-[#64748B]"
-                                >
-                                    STATUS PIN
-                                </Label>
-                                <select
-                                    id="event-filter-pin"
-                                    value={filters?.pin_status ?? 'all'}
-                                    onChange={(e) => applyFilters({ pin_status: e.target.value })}
-                                    className="flex h-9 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-1 text-xs text-[#1E293B] focus:border-[#4F46E5] focus:outline-none"
-                                >
-                                    <option value="all">Semua Status PIN</option>
-                                    <option value="active">PIN Aktif</option>
-                                    <option value="expired">PIN Expired</option>
-                                </select>
-                            </div>
-
-                            <div className="md:col-span-5">
-                                <Label
-                                    htmlFor="event-filter-search"
-                                    className="mb-1 block font-mono text-[11px] text-[#64748B]"
-                                >
-                                    CARI JUDUL / LOKASI / PIN
-                                </Label>
-                                <form
-                                    onSubmit={(e) => {
-                                        e.preventDefault();
-                                        applyFilters({ search: searchInput });
-                                    }}
-                                    className="flex gap-2"
-                                >
-                                    <Input
-                                        id="event-filter-search"
-                                        type="text"
-                                        value={searchInput}
-                                        onChange={(e) => setSearchInput(e.target.value)}
-                                        placeholder="Cari acara atau kode PIN..."
-                                        className="h-9 text-xs"
-                                    />
-                                    <Button type="submit" variant="outline" size="sm" className="h-9">
-                                        <Search className="h-3.5 w-3.5" />
-                                    </Button>
-                                </form>
-                            </div>
-                        </div>
-
-                        {hasActiveFilters && (
-                            <div className="mt-3 flex justify-end border-t border-dashed border-[#E2E8F0] pt-3">
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                        setSearchInput('');
-                                        router.get(route('events.index'));
-                                    }}
-                                >
-                                    Reset Semua Filter
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    applyFilters({ search: searchInput });
+                                }}
+                                className="flex flex-1 items-end gap-2"
+                            >
+                                <div className="flex-1">
+                                    <Label htmlFor="event-search" className="mb-1 block font-mono text-[11px] text-[#64748B]">
+                                        CARI JUDUL / LOKASI
+                                    </Label>
+                                    <div className="relative">
+                                        <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#94A3B8]" />
+                                        <Input
+                                            id="event-search"
+                                            value={searchInput}
+                                            onChange={(e) => setSearchInput(e.target.value)}
+                                            placeholder="Cari acara, topik, atau lokasi..."
+                                            className="h-9 pl-8 text-xs"
+                                        />
+                                    </div>
+                                </div>
+                                <Button type="submit" variant="outline" size="sm" className="h-9">
+                                    Cari
                                 </Button>
-                            </div>
-                        )}
+                            </form>
+                        </div>
                     </CardContent>
                 </Card>
 
-                {/* Event List: Cards or Table */}
-                {events.length === 0 ? (
-                    <EmptyState
-                        title="Tidak Ada Acara yang Sesuai Filter"
-                        description="Klik tombol 'Buat Sesi Acara' di kanan atas untuk membuat sesi baru, atau ubah filter pencarian Anda."
-                    />
-                ) : viewMode === 'cards' ? (
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        {events.map((ev) => (
-                            <Card key={ev.id}>
-                                <CardBanner>
-                                    <span className="truncate">{ev.event_date_formatted}</span>
-                                    <span className="shrink-0">{ev.type_label}</span>
-                                </CardBanner>
-
-                                <CardContent className="space-y-3 pt-4 pb-4">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="min-w-0 space-y-1">
-                                            <h3 className="truncate font-heading text-base font-bold text-[#0F172A]">
-                                                {ev.title}
-                                            </h3>
-                                            {ev.location && (
-                                                <p className="flex items-center gap-1.5 text-xs text-[#64748B]">
-                                                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                                                    <span className="truncate">{ev.location}</span>
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        <div className="shrink-0 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-right">
-                                            <div className="font-mono text-[10px] text-[#64748B] uppercase">
-                                                PIN
-                                            </div>
-                                            <div className="font-mono text-base font-bold tracking-widest text-[#0F172A]">
-                                                {ev.feedback_pin}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Badge variant={ev.is_pin_active ? 'success' : 'warning'}>
-                                            {ev.is_pin_active ? 'PIN AKTIF' : 'PIN EXPIRED'}
-                                        </Badge>
-                                        <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-xs text-[#334155]">
-                                            <MessageSquareHeart className="h-3 w-3 text-[#64748B]" />
-                                            {ev.feedbacks_count} Feedback
-                                        </span>
-                                        {ev.average_rating !== null && (
-                                            <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-xs font-semibold text-[#0F172A]">
-                                                <Star className="h-3 w-3 fill-[#1E293B] text-[#1E293B]" />
-                                                {ev.average_rating.toFixed(1)}/5
-                                            </span>
-                                        )}
-                                    </div>
-                                </CardContent>
-
-                                <CardFooter>
-                                    <div
-                                        className={`grid w-full grid-cols-2 gap-2 ${
-                                            isBrain ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
-                                        }`}
-                                    >
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="w-full justify-center"
-                                            disabled={regeneratingId === ev.id}
-                                            onClick={() => handleRegeneratePin(ev.id)}
-                                        >
-                                            <RefreshCw
-                                                className={`h-3.5 w-3.5 ${regeneratingId === ev.id ? 'animate-spin' : ''}`}
-                                            />
-                                            <span>Regenerate</span>
-                                        </Button>
-
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="w-full justify-center text-[#E11D48] hover:border-[#FECDD3] hover:bg-[#FFF1F2] hover:text-[#BE123C] disabled:text-[#94A3B8]"
-                                            disabled={!ev.is_pin_active || expiringId === ev.id}
-                                            onClick={() => handleExpirePin(ev.id)}
-                                        >
-                                            <Ban className="h-3.5 w-3.5" />
-                                            <span>Expire PIN</span>
-                                        </Button>
-
-                                        {ev.is_pin_active ? (
-                                            <Link
-                                                href={route('feedback.index', { pin: ev.feedback_pin })}
-                                                className="w-full"
-                                            >
-                                                <Button
-                                                    type="button"
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    className="w-full justify-center"
-                                                >
-                                                    <ExternalLink className="h-3.5 w-3.5" />
-                                                    <span>Buka Form</span>
-                                                </Button>
-                                            </Link>
-                                        ) : (
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="sm"
-                                                className="w-full justify-center"
-                                                disabled
-                                            >
-                                                <ExternalLink className="h-3.5 w-3.5" />
-                                                <span>Buka Form</span>
-                                            </Button>
-                                        )}
-
-                                        {isBrain && (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="w-full justify-center border-[#FECDD3] text-[#E11D48] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
-                                                onClick={() => setEventToDelete(ev)}
-                                            >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                                <span>Hapus</span>
-                                            </Button>
-                                        )}
-                                    </div>
-                                </CardFooter>
-                            </Card>
-                        ))}
-                    </div>
-                ) : (
-                    <Card className="overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full border-collapse text-left text-xs">
-                                <thead>
-                                    <tr className="border-b border-[#E2E8F0] bg-[#F1F5F9] font-mono text-[11px] font-semibold text-[#475569] uppercase">
-                                        <th className="px-4 py-3">Acara & Lokasi</th>
-                                        <th className="px-4 py-3">Jenis & Jadwal</th>
-                                        <th className="px-4 py-3">PIN 4-Digit</th>
-                                        <th className="px-4 py-3">Feedback</th>
-                                        <th className="px-4 py-3 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                                    {events.map((ev) => (
-                                        <tr
-                                            key={ev.id}
-                                            className="transition-colors hover:bg-[#F8FAFC]"
-                                        >
-                                            <td className="px-4 py-3.5 align-top">
-                                                <div className="font-semibold text-[#0F172A]">
-                                                    {ev.title}
-                                                </div>
-                                                {ev.location && (
-                                                    <div className="mt-0.5 text-[11px] text-[#64748B]">
-                                                        {ev.location}
-                                                    </div>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3.5 align-top">
-                                                <Badge variant="outline">{ev.type_label}</Badge>
-                                                <div className="mt-1 font-mono text-[11px] text-[#64748B]">
-                                                    {ev.event_date_formatted}
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3.5 align-top">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-mono text-sm font-bold tracking-widest text-[#0F172A]">
-                                                        {ev.feedback_pin}
-                                                    </span>
-                                                    <Badge variant={ev.is_pin_active ? 'success' : 'warning'}>
-                                                        {ev.is_pin_active ? 'AKTIF' : 'EXPIRED'}
-                                                    </Badge>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3.5 align-top font-mono text-xs text-[#334155]">
-                                                <div>{ev.feedbacks_count} masukan</div>
-                                                {ev.average_rating !== null && (
-                                                    <div className="mt-0.5 text-[11px] text-[#64748B]">
-                                                        Rating {ev.average_rating.toFixed(1)}/5.0
-                                                    </div>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3.5 text-right align-top">
-                                                <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        disabled={regeneratingId === ev.id}
-                                                        onClick={() => handleRegeneratePin(ev.id)}
-                                                    >
-                                                        <RefreshCw
-                                                            className={`h-3.5 w-3.5 ${regeneratingId === ev.id ? 'animate-spin' : ''}`}
-                                                        />
-                                                        <span>Regenerate</span>
-                                                    </Button>
-
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="text-[#E11D48] hover:border-[#FECDD3] hover:bg-[#FFF1F2] hover:text-[#BE123C] disabled:text-[#94A3B8]"
-                                                        disabled={!ev.is_pin_active || expiringId === ev.id}
-                                                        onClick={() => handleExpirePin(ev.id)}
-                                                    >
-                                                        <Ban className="h-3.5 w-3.5" />
-                                                        <span>Expire</span>
-                                                    </Button>
-
-                                                    {ev.is_pin_active ? (
-                                                        <Link href={route('feedback.index', { pin: ev.feedback_pin })}>
-                                                            <Button type="button" variant="secondary" size="sm">
-                                                                <ExternalLink className="h-3.5 w-3.5" />
-                                                                <span>Buka Form</span>
-                                                            </Button>
-                                                        </Link>
-                                                    ) : (
-                                                        <Button type="button" variant="secondary" size="sm" disabled>
-                                                            <ExternalLink className="h-3.5 w-3.5" />
-                                                            <span>Buka Form</span>
-                                                        </Button>
-                                                    )}
-
-                                                    {isBrain && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            className="border-[#FECDD3] text-[#E11D48] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
-                                                            onClick={() => setEventToDelete(ev)}
-                                                        >
-                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                            <span>Hapus</span>
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                {/* Section 1: Acara Akan Datang */}
+                <section className="space-y-4">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-[#4F46E5]" />
+                            <h2 className="font-heading text-lg font-semibold text-[#0F172A]">
+                                Acara Akan Datang
+                            </h2>
+                            <Badge variant="indigo">{upcomingEvents.length}</Badge>
                         </div>
-                    </Card>
-                )}
+                    </div>
 
-                {/* Brain-Only Delete Confirmation Dialog */}
-                <Dialog open={eventToDelete !== null} onOpenChange={(open) => !open && setEventToDelete(null)}>
-                    <DialogContent className="border-[#E2E8F0] bg-white sm:max-w-md">
-                        <DialogHeader>
-                            <DialogTitle className="font-heading text-lg font-bold text-[#0F172A]">
-                                Hapus Sesi Acara?
-                            </DialogTitle>
-                            <DialogDescription className="text-xs leading-relaxed text-[#64748B]">
-                                Anda akan menghapus sesi{' '}
-                                <span className="font-semibold text-[#1E293B]">
-                                    &ldquo;{eventToDelete?.title}&rdquo;
-                                </span>
-                                .{' '}
-                                {eventToDelete && eventToDelete.feedbacks_count > 0 ? (
-                                    <span className="font-medium text-[#E11D48]">
-                                        Perhatian: {eventToDelete.feedbacks_count} data feedback anonim yang terhubung
-                                        dengan acara ini juga akan ikut terhapus permanen.
-                                    </span>
-                                ) : (
-                                    <span>Tindakan ini tidak dapat dibatalkan.</span>
-                                )}
-                            </DialogDescription>
-                        </DialogHeader>
-                        <DialogFooter className="pt-2">
+                    {upcomingEvents.length === 0 ? (
+                        <EmptyState
+                            tag="JADWAL ACARA"
+                            title="Belum ada acara mendatang"
+                            description={
+                                canManageEvents
+                                    ? 'Buat acara baru agar anggota bisa melihat jadwal dan membagikan poster.'
+                                    : 'Belum ada jadwal acara baru yang dipublikasikan oleh pengurus.'
+                            }
+                            action={
+                                canManageEvents ? (
+                                    <Button type="button" size="sm" onClick={() => setIsCreateModalOpen(true)}>
+                                        <CalendarPlus className="h-4 w-4" />
+                                        <span>Buat Acara Baru</span>
+                                    </Button>
+                                ) : undefined
+                            }
+                        />
+                    ) : (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {upcomingEvents.map(renderEventCard)}
+                        </div>
+                    )}
+                </section>
+
+                {/* Section 2: Arsip Acara Selesai */}
+                <section className="space-y-4">
+                    <div className="flex items-center gap-2">
+                        <Archive className="h-4 w-4 text-[#64748B]" />
+                        <h2 className="font-heading text-lg font-semibold text-[#0F172A]">
+                            Arsip Acara Selesai
+                        </h2>
+                        <Badge variant="secondary">{completedEvents.length}</Badge>
+                    </div>
+
+                    {completedEvents.length === 0 ? (
+                        <EmptyState
+                            tag="ARSIP ACARA"
+                            title="Belum ada arsip acara selesai"
+                            description="Acara yang telah ditandai selesai akan tampil di sini bersama galeri foto dan tautan dokumentasi."
+                        />
+                    ) : (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {completedEvents.map(renderEventCard)}
+                        </div>
+                    )}
+                </section>
+            </div>
+
+            {/* Create Event Modal (`Brain` & `Hands & Feet`) */}
+            <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Buat Acara Baru</DialogTitle>
+                        <DialogDescription>
+                            Tambahkan acara baru ke dalam kalender komsel. Poster yang diunggah otomatis dikompresi ke bawah 300KB.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleCreateEvent} className="space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="create-title">Judul Acara</Label>
+                            <Input
+                                id="create-title"
+                                required
+                                value={createForm.data.title}
+                                onChange={(e) => createForm.setData('title', e.target.value)}
+                                placeholder="Contoh: FC Gathering #16: Walking in Grace"
+                            />
+                            <InputError message={createForm.errors.title} />
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="create-type">Jenis Acara</Label>
+                                <select
+                                    id="create-type"
+                                    required
+                                    value={createForm.data.event_type_id}
+                                    onChange={(e) => createForm.setData('event_type_id', e.target.value)}
+                                    className="flex h-9 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-1 text-sm text-[#1E293B] focus:border-[#4F46E5] focus:outline-none"
+                                >
+                                    {activeEventTypes.map((type) => (
+                                        <option key={type.id} value={String(type.id)}>
+                                            {type.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError message={createForm.errors.event_type_id} />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="create-status">Status Awal</Label>
+                                <select
+                                    id="create-status"
+                                    value={createForm.data.status}
+                                    onChange={(e) =>
+                                        createForm.setData('status', e.target.value as EventStatusValue)
+                                    }
+                                    className="flex h-9 w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-1 text-sm text-[#1E293B] focus:border-[#4F46E5] focus:outline-none"
+                                >
+                                    <option value="draft">Draf (Hanya Vital)</option>
+                                    <option value="published">Dipublikasikan (Terbuka untuk Part)</option>
+                                    <option value="completed">Selesai (Arsip)</option>
+                                </select>
+                                <InputError message={createForm.errors.status} />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="create-scheduled">Tanggal & Waktu</Label>
+                                <Input
+                                    id="create-scheduled"
+                                    type="datetime-local"
+                                    required
+                                    value={createForm.data.scheduled_at}
+                                    onChange={(e) => createForm.setData('scheduled_at', e.target.value)}
+                                />
+                                <InputError message={createForm.errors.scheduled_at} />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="create-duration">Durasi (Menit)</Label>
+                                <Input
+                                    id="create-duration"
+                                    type="number"
+                                    min={15}
+                                    max={720}
+                                    value={createForm.data.duration_minutes}
+                                    onChange={(e) =>
+                                        createForm.setData('duration_minutes', Number(e.target.value) || 90)
+                                    }
+                                />
+                                <InputError message={createForm.errors.duration_minutes} />
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="create-location">Lokasi</Label>
+                            <Input
+                                id="create-location"
+                                value={createForm.data.location}
+                                onChange={(e) => createForm.setData('location', e.target.value)}
+                                placeholder="Basecamp History Maker"
+                            />
+                            <InputError message={createForm.errors.location} />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="create-description">Deskripsi Singkat (Opsional)</Label>
+                            <textarea
+                                id="create-description"
+                                rows={3}
+                                value={createForm.data.description}
+                                onChange={(e) => createForm.setData('description', e.target.value)}
+                                placeholder="Ringkasan tema, dress code, atau catatan untuk jemaat..."
+                                className="w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#1E293B] focus:border-[#4F46E5] focus:outline-none"
+                            />
+                            <InputError message={createForm.errors.description} />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="create-poster">Poster Acara (Opsional, otomatis &lt; 300KB)</Label>
+                            <Input
+                                id="create-poster"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(e) =>
+                                    createForm.setData('poster', e.target.files?.[0] ?? null)
+                                }
+                            />
+                            <InputError message={createForm.errors.poster} />
+                        </div>
+
+                        <DialogFooter>
                             <Button
                                 type="button"
                                 variant="outline"
-                                disabled={deletingEvent}
-                                onClick={() => setEventToDelete(null)}
+                                onClick={() => setIsCreateModalOpen(false)}
                             >
                                 Batal
                             </Button>
-                            <Button
-                                type="button"
-                                variant="destructive"
-                                disabled={deletingEvent}
-                                onClick={handleConfirmDelete}
-                            >
-                                <Trash2 className="h-4 w-4" />
-                                <span>{deletingEvent ? 'Menghapus...' : 'Ya, Hapus Acara'}</span>
+                            <Button type="submit" disabled={createForm.processing}>
+                                {createForm.processing ? 'Menyimpan...' : 'Simpan Acara'}
                             </Button>
                         </DialogFooter>
-                    </DialogContent>
-                </Dialog>
-            </div>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Manage Dynamic Event Types Modal (`Brain` & `Hands & Feet`) */}
+            <Dialog open={isTypesModalOpen} onOpenChange={setIsTypesModalOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Kelola Jenis Acara Dinamis</DialogTitle>
+                        <DialogDescription>
+                            Tambahkan jenis acara baru atau nonaktifkan sementara tanpa merusak arsip acara terdahulu.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleCreateEventType} className="flex gap-2">
+                        <div className="flex-1">
+                            <Input
+                                value={newTypeForm.data.name}
+                                onChange={(e) => newTypeForm.setData('name', e.target.value)}
+                                placeholder="Nama jenis acara baru..."
+                                required
+                            />
+                            <InputError message={newTypeForm.errors.name} />
+                        </div>
+                        <Button type="submit" disabled={newTypeForm.processing}>
+                            Tambah
+                        </Button>
+                    </form>
+
+                    <div className="max-h-72 space-y-2 overflow-y-auto pt-2">
+                        {allEventTypes.map((type) => (
+                            <div
+                                key={type.id}
+                                className="flex items-center justify-between rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2"
+                            >
+                                <div className="flex items-center gap-2">
+                                    <span
+                                        className={`text-sm font-medium ${
+                                            type.is_active ? 'text-[#0F172A]' : 'text-[#94A3B8] line-through'
+                                        }`}
+                                    >
+                                        {type.name}
+                                    </span>
+                                    <Badge variant={type.is_active ? 'success' : 'secondary'}>
+                                        {type.is_active ? 'Aktif' : 'Nonaktif'}
+                                    </Badge>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={togglingTypeId === type.id}
+                                    onClick={() => handleToggleEventType(type)}
+                                >
+                                    <Power className="h-3.5 w-3.5" />
+                                    <span>{type.is_active ? 'Nonaktifkan' : 'Aktifkan'}</span>
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setIsTypesModalOpen(false)}>
+                            Tutup
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AuthenticatedLayout>
     );
 }

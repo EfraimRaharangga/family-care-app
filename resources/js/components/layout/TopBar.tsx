@@ -64,7 +64,7 @@ export function TopBar({ cellName = 'FC' }: TopBarProps): React.ReactElement {
                         </SheetContent>
                     </Sheet>
 
-                    <Link href="/dashboard" className="group flex items-center gap-3">
+                    <Link href={user?.tier === 'vital' ? '/dashboard' : '/events'} className="group flex items-center gap-3">
                         <img
                             src="/img/logoHM.png"
                             alt="History Maker Logo"

@@ -1,24 +1,17 @@
 /**
  * Purpose: Calm Editorial Neutral Desktop Sidebar Navigation & Shared Drawer Parts for FC.
- * Domain Context: Displays Phase 1 Nervous System navigation links on desktop (`md+`)
- *                 and houses the compact combined User Tier + Name profile element at the bottom.
- *                 Exports `SidebarNavLinks` and `CompactUserProfile` for reuse in the mobile hamburger menu.
- * Key Dependencies: @inertiajs/react, @/components/layout/nav-items, @/lib/utils
+ * Domain Context: Displays role-based navigation links on desktop (`md+`) and houses the
+ *                 compact combined User Tier + Organ Lucide Icon + Name profile pill at the bottom
+ *                 with zero emojis.
+ * Key Dependencies: @inertiajs/react, @/components/layout/nav-items, @/components/shared/OrganIcon
  */
 import { Link, usePage } from '@inertiajs/react';
 import * as React from 'react';
 
 import { LAYOUT_NAV_ITEMS } from '@/components/layout/nav-items';
+import { ORGAN_MAP } from '@/components/shared/OrganIcon';
 import { cn } from '@/lib/utils';
-import type { SharedData, User, VitalOrganValue } from '@/types';
-
-const ORGAN_EMOJI: Record<VitalOrganValue, string> = {
-    brain: '🧠',
-    lungs: '🫁',
-    hands_and_feet: '🤲',
-    vascular_system: '🫀',
-    nervous_system: '⚡',
-};
+import type { SharedData, User } from '@/types';
 
 export interface SidebarNavLinksProps {
     onNavigate?: () => void;
@@ -26,7 +19,7 @@ export interface SidebarNavLinksProps {
 }
 
 /**
- * Navigation links shared between the desktop sidebar and mobile hamburger menu.
+ * Role-filtered navigation links shared between the desktop sidebar and mobile hamburger drawer.
  */
 export function SidebarNavLinks({ onNavigate, className }: SidebarNavLinksProps): React.ReactElement {
     const page = usePage<SharedData>();
@@ -42,7 +35,10 @@ export function SidebarNavLinks({ onNavigate, className }: SidebarNavLinksProps)
             </p>
             {visibleItems.map((item) => {
                 const Icon = item.icon;
-                const active = item.isActive(currentUrl);
+                const active =
+                    item.id === 'dashboard'
+                        ? currentUrl.startsWith('/dashboard') || currentUrl.startsWith('/feedback-analytics')
+                        : item.isActive(currentUrl);
 
                 return (
                     <Link
@@ -72,7 +68,7 @@ export interface CompactUserProfileProps {
 }
 
 /**
- * Single, compact clickable element combining tier badge, optional organ emoji, and username.
+ * Single, compact clickable element combining tier badge, Lucide organ icon, and username (zero emojis).
  */
 export function CompactUserProfile({ user, onNavigate, className }: CompactUserProfileProps): React.ReactElement | null {
     if (!user) {
@@ -80,6 +76,7 @@ export function CompactUserProfile({ user, onNavigate, className }: CompactUserP
     }
 
     const isVital = user.tier === 'vital';
+    const OrganLucideIcon = user.vital_organ ? ORGAN_MAP[user.vital_organ]?.Icon : null;
 
     return (
         <div className={cn('border-t border-[#E2E8F0] p-3', className)}>
@@ -106,11 +103,12 @@ export function CompactUserProfile({ user, onNavigate, className }: CompactUserP
                     </span>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
-                    {user.vital_organ && (
-                        <span className="text-xs" aria-label={user.vital_organ}>
-                            {ORGAN_EMOJI[user.vital_organ]}
-                        </span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                    {OrganLucideIcon && (
+                        <OrganLucideIcon
+                            className="h-3.5 w-3.5 text-[#4F46E5]"
+                            aria-label={user.vital_organ ?? undefined}
+                        />
                     )}
                     {user.tier && (
                         <span
@@ -119,7 +117,7 @@ export function CompactUserProfile({ user, onNavigate, className }: CompactUserP
                                 isVital ? 'bg-[#E0E7FF] text-[#4338CA]' : 'bg-[#E2E8F0]/70 text-[#334155]',
                             )}
                         >
-                            {isVital ? 'VITAL' : 'PART'}
+                            {isVital ? 'VITAL' : user.tier === 'participant' ? 'PARTICIPANT' : 'PART'}
                         </span>
                     )}
                 </div>
@@ -129,7 +127,7 @@ export function CompactUserProfile({ user, onNavigate, className }: CompactUserP
 }
 
 /**
- * Sticky desktop sidebar with navigation links at top and a compact combined profile pill at bottom.
+ * Sticky desktop sidebar with role-based navigation links and bottom profile pill.
  */
 export function SideBar(): React.ReactElement {
     const { auth } = usePage<SharedData>().props;

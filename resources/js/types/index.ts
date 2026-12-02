@@ -1,9 +1,9 @@
 /**
  * Purpose: Global TypeScript Domain Interfaces & Enum Mirrors for FC.
  * Domain Context: Strictly mirrors backend PHP 8.3+ Enums (`UserTier`, `VitalOrgan`,
- *                 `FundType`, `EventType`, `EventStatus`, `FeedbackCategory`) and Eloquent
- *                 Models (`Cell`, `User`, `FinanceFund`, `Event`, `EventRoster`, `Feedback`)
- *                 with zero `any` usage.
+ *                 `FundType`, `EventStatus`, `FeedbackCategory`) and Eloquent Models
+ *                 (`Cell`, `User`, `EventType`, `Event`, `EventPhoto`, `Feedback`, `EventAttendance`)
+ *                 with zero `any` usage and zero emojis.
  * Key Dependencies: lucide-react
  */
 import { LucideIcon } from 'lucide-react';
@@ -12,7 +12,7 @@ import { LucideIcon } from 'lucide-react';
 // DOMAIN ENUM TYPES (MIRRORING APP\ENUMS\*)
 // =========================================================================
 
-export type UserTierValue = 'part' | 'vital';
+export type UserTierValue = 'participant' | 'part' | 'vital';
 
 export type VitalOrganValue =
     | 'brain'
@@ -23,15 +23,21 @@ export type VitalOrganValue =
 
 export type FundTypeValue = 'routine' | 'diaconia' | 'special_event';
 
-export type EventTypeValue = 'meet_fc_5' | 'cerita_nabi_nabi' | 'tend_maker' | 'regular';
-
-export type EventStatusValue = 'draft' | 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
+export type EventStatusValue = 'draft' | 'published' | 'completed';
 
 export type FeedbackCategoryValue = 'materi' | 'hospitality' | 'acara_games' | 'lainnya';
 
+export type AttendanceStatusValue = 'present' | 'absent' | 'excused';
+
 export interface EventTypeOption {
-    value: EventTypeValue;
+    value: string;
     label: string;
+}
+
+export interface EventTypeItem {
+    id: number;
+    name: string;
+    is_active: boolean;
 }
 
 export interface FeedbackCategoryOption {
@@ -63,10 +69,11 @@ export interface User {
     id: number;
     cell_id?: number | null;
     name: string;
-    email: string;
+    email: string | null;
     avatar?: string;
     phone?: string | null;
     birth_date?: string | null;
+    joined_at?: string | null;
     tier?: UserTierValue;
     vital_organ?: VitalOrganValue | null;
     is_whitelisted?: boolean;
@@ -81,7 +88,7 @@ export interface VitalOrganMetadata {
     value: VitalOrganValue;
     label: string;
     team_name: string;
-    emoji: string;
+    icon_name: string;
     description: string;
     spatie_role: string;
     permissions: string[];
@@ -91,41 +98,112 @@ export interface VitalOrganMetadata {
     steward_email: string | null;
 }
 
-export interface FinanceFundSummary {
-    id: number;
-    name: string;
-    slug: string;
-    type: FundTypeValue;
-    description: string | null;
-    cached_balance: number;
-    banner_hex: string;
-    transactions_count: number;
-}
+// =========================================================================
+// UNIFIED EVENT HUB & MEDIA INTERFACES
+// =========================================================================
 
-export interface EventRosterItem {
+export interface EventPhotoItem {
     id: number;
-    role_name: string;
-    segment_title: string;
-    duration_minutes: number;
+    url: string;
+    caption: string | null;
     sort_order: number;
-    servant_name: string | null;
-    servant_organ: VitalOrganValue | null;
 }
 
-export interface EventSummary {
+export interface EventHubListItem {
     id: number;
     title: string;
-    type: EventTypeValue;
-    type_label: string;
+    event_type_id: number | null;
+    event_type_name: string;
     status: EventStatusValue;
     status_label: string;
     scheduled_at: string;
+    event_date_input: string;
+    event_date_formatted: string;
     duration_minutes: number;
     location: string | null;
-    feedback_pin: string;
-    rosters: EventRosterItem[];
+    description: string | null;
+    poster_url: string | null;
+    gdrive_archive_url: string | null;
+    present_count: number;
+    photos_count: number;
     feedbacks_count: number;
     average_rating: number | null;
+    is_pin_active: boolean;
+    feedback_pin: string | null;
+}
+
+export interface EventDetailItem {
+    id: number;
+    title: string;
+    event_type_id: number | null;
+    event_type_name: string;
+    status: EventStatusValue;
+    status_label: string;
+    scheduled_at: string;
+    scheduled_at_input: string;
+    event_date_formatted: string;
+    duration_minutes: number;
+    location: string | null;
+    description: string | null;
+    poster_url: string | null;
+    gdrive_archive_url: string | null;
+    share_url: string;
+    photos: EventPhotoItem[];
+}
+
+export interface EventHubFilters {
+    event_type_id: string;
+    search: string;
+}
+
+export interface AttendanceMemberItem {
+    user_id: number;
+    name: string;
+    phone: string | null;
+    tier: UserTierValue;
+    tier_label: string;
+    vital_organ: VitalOrganValue | null;
+    vital_organ_label: string | null;
+    status: AttendanceStatusValue | null;
+    checked_in_at_formatted: string | null;
+}
+
+export interface AttendanceSummaryCounts {
+    present: number;
+    absent: number;
+    excused: number;
+    unmarked: number;
+}
+
+export interface EventFeedbackItem {
+    id: number;
+    rating: number;
+    category: FeedbackCategoryValue;
+    category_label: string;
+    message: string;
+    needs_prayer_care: boolean;
+    contact_name: string | null;
+    contact_info: string | null;
+    is_reviewed: boolean;
+    created_at_human: string;
+    created_at_formatted: string;
+}
+
+export interface EventFeedbackTabPayload {
+    feedback_pin: string;
+    pin_expires_at: string | null;
+    pin_expires_formatted: string | null;
+    pin_expires_human: string | null;
+    is_pin_active: boolean;
+    feedback_url: string;
+    summary: {
+        total: number;
+        average_rating: number;
+        unreviewed_count: number;
+        prayer_care_count: number;
+    };
+    items: EventFeedbackItem[];
+    categories: FeedbackCategoryOption[];
 }
 
 // =========================================================================
@@ -136,7 +214,7 @@ export interface VerifiedGuestEvent {
     id: number;
     cell_name: string;
     title: string;
-    type: EventTypeValue;
+    type: string;
     type_label: string;
     scheduled_at: string;
     event_date_formatted: string;
@@ -147,7 +225,7 @@ export interface VerifiedGuestEvent {
 export interface ActivePinSession {
     id: number;
     title: string;
-    type: EventTypeValue;
+    type: string;
     type_label: string;
     event_date_formatted: string;
     feedback_pin: string;
@@ -179,7 +257,7 @@ export interface FeedbackTrendPoint {
 export interface FeedbackEventOption {
     id: number;
     title: string;
-    type: EventTypeValue;
+    type: string;
     type_label: string;
     scheduled_at: string;
     event_date_formatted: string;
@@ -222,6 +300,7 @@ export interface OverviewDashboardKpis {
     total_members: number;
     vital_members: number;
     part_members: number;
+    participant_members: number;
     total_feedbacks: number;
     average_rating: number;
     unreviewed_count: number;
@@ -241,57 +320,36 @@ export interface OverviewDashboardFilters {
     period: string;
 }
 
-export interface EventListItem {
-    id: number;
-    title: string;
-    type: EventTypeValue;
-    type_label: string;
-    status: EventStatusValue;
-    status_label: string;
-    scheduled_at: string;
-    event_date_formatted: string;
-    duration_minutes: number;
-    location: string | null;
-    feedback_pin: string;
-    pin_expires_formatted: string | null;
-    is_pin_active: boolean;
-    feedbacks_count: number;
-    average_rating: number | null;
-    feedback_url: string;
-}
-
-export interface EventListFilters {
-    type: string;
-    pin_status: string;
-    search: string;
-}
-
 // =========================================================================
-// ACCOUNT MANAGEMENT INTERFACES
+// 3-TIER MEMBER DIRECTORY INTERFACES (`/members`)
 // =========================================================================
 
-export interface AccountItem {
+export interface MemberItem {
     id: number;
     name: string;
-    email: string;
+    email: string | null;
     phone: string | null;
+    joined_at: string | null;
+    joined_at_formatted: string;
     tier: UserTierValue;
     tier_label: string;
     vital_organ: VitalOrganValue | null;
     vital_organ_label: string | null;
     is_whitelisted: boolean;
     is_active: boolean;
+    has_password: boolean;
     created_at_formatted: string;
 }
 
-export interface AccountSummary {
+export interface MemberSummary {
     total: number;
     vital: number;
     part: number;
+    participant: number;
     active: number;
 }
 
-export interface AccountFilters {
+export interface MemberFilters {
     tier: string;
     vital_organ: string;
     status: string;
@@ -301,13 +359,73 @@ export interface AccountFilters {
 export interface TierOption {
     value: UserTierValue;
     label: string;
+    description: string;
 }
 
 export interface OrganOption {
     value: VitalOrganValue;
     label: string;
-    emoji: string;
+    icon_name: string;
     team_name: string;
+}
+
+// =========================================================================
+// ATTENDANCE ANALYTICS & SHEPHERD RADAR INTERFACES (`/attendance`)
+// =========================================================================
+
+export interface AttendanceAnalyticsKpis {
+    total_events_held: number;
+    average_attendance_rate: number;
+    average_newcomers_per_session: number;
+    total_active_members: number;
+}
+
+export interface AttendanceChartPoint {
+    event_id: number;
+    short_label: string;
+    title: string;
+    event_date: string;
+    type_label: string;
+    vital: number;
+    part: number;
+    participant: number;
+    total_present: number;
+}
+
+export interface ShepherdRadarMemberStat {
+    user_id: number;
+    name: string;
+    phone: string | null;
+    whatsapp_url: string | null;
+    tier: UserTierValue;
+    tier_label: string;
+    vital_organ: VitalOrganValue | null;
+    vital_organ_label: string | null;
+    joined_at_formatted: string;
+    is_within_grace_period: boolean;
+    eligible_count: number;
+    present_count: number;
+    absent_count: number;
+    excused_count: number;
+    attendance_rate: number;
+}
+
+export interface AttendanceMatrixEventCol {
+    id: number;
+    title: string;
+    short_title: string;
+    date_short: string;
+    type_label: string;
+    status: EventStatusValue;
+}
+
+export interface AttendanceMatrixRow extends ShepherdRadarMemberStat {
+    statuses: Record<string, AttendanceStatusValue | null>;
+}
+
+export interface AttendanceAnalyticsFilters {
+    period: string;
+    event_type_id: string;
 }
 
 // =========================================================================

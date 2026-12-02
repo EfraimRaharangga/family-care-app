@@ -1,10 +1,20 @@
 /**
  * Purpose: Shared navigation item definitions for desktop SideBar and mobile hamburger menu.
- * Domain Context: Centralizes authenticated navigation routes (Dashboard, Feedback Data, Event List,
- *                 and role-gated Account Management for Brain & Nervous System).
+ * Domain Context: Centralizes authenticated navigation routes with strict RBAC visibility:
+ *                 - `Part` (Tier 2): `Acara` & `Profil Saya`
+ *                 - `Vital` (Tier 3): `Dashboard`, `Data Feedback`, `Acara`, `Absensi & Radar`, `Profil Saya`
+ *                 - `Brain` / `Hands & Feet` / `Nervous System`: also `Direktori Anggota` (`/members`)
  * Key Dependencies: lucide-react, @/types
  */
-import { BarChart3, CalendarDays, type LucideIcon, MessageSquareText, UserCircle, Users } from 'lucide-react';
+import {
+    BarChart3,
+    CalendarDays,
+    ClipboardCheck,
+    type LucideIcon,
+    MessageSquareText,
+    UserCircle,
+    Users,
+} from 'lucide-react';
 
 import type { User } from '@/types';
 
@@ -17,6 +27,8 @@ export interface LayoutNavItem {
     canAccess?: (user?: User | null) => boolean;
 }
 
+const isVitalUser = (user?: User | null): boolean => user?.tier === 'vital';
+
 export const LAYOUT_NAV_ITEMS: LayoutNavItem[] = [
     {
         id: 'dashboard',
@@ -24,28 +36,42 @@ export const LAYOUT_NAV_ITEMS: LayoutNavItem[] = [
         href: '/dashboard',
         icon: BarChart3,
         isActive: (url: string) => url.startsWith('/dashboard') || url.startsWith('/feedback-analytics'),
+        canAccess: isVitalUser,
     },
     {
         id: 'feedback-data',
-        label: 'Feedback Data',
+        label: 'Data Feedback',
         href: '/feedback-data',
         icon: MessageSquareText,
         isActive: (url: string) => url.startsWith('/feedback-data'),
+        canAccess: isVitalUser,
     },
     {
         id: 'events',
-        label: 'Event List',
+        label: 'Acara',
         href: '/events',
         icon: CalendarDays,
         isActive: (url: string) => url.startsWith('/events'),
     },
     {
-        id: 'accounts',
-        label: 'Kelola Akun',
-        href: '/accounts',
+        id: 'attendance',
+        label: 'Absensi & Radar',
+        href: '/attendance',
+        icon: ClipboardCheck,
+        isActive: (url: string) => url.startsWith('/attendance'),
+        canAccess: isVitalUser,
+    },
+    {
+        id: 'members',
+        label: 'Anggota',
+        href: '/members',
         icon: Users,
-        isActive: (url: string) => url.startsWith('/accounts'),
-        canAccess: (user) => user?.vital_organ === 'brain' || user?.vital_organ === 'nervous_system',
+        isActive: (url: string) => url.startsWith('/members'),
+        canAccess: (user) =>
+            user?.tier === 'vital' &&
+            (user?.vital_organ === 'brain' ||
+                user?.vital_organ === 'hands_and_feet' ||
+                user?.vital_organ === 'nervous_system'),
     },
     {
         id: 'profile',

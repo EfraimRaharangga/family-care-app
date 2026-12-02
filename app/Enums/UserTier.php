@@ -3,16 +3,18 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Defines the "Journey of Belonging" membership tiers for FC members.
- * Domain Context: Every cell member is categorized as either "Part" (general member)
- *                 or "Vital" (core servant assigned to one of the 5 Vital Organs).
- * Key Dependencies: Synced directly with Spatie Permission base roles.
+ * Purpose: Defines the 3-tier "Journey of Belonging" membership model for FC members.
+ * Domain Context: Every cell member is categorized as `Participant` (Tier 1: guest/newcomer),
+ *                 `Part` (Tier 2: active cell member), or `Vital` (Tier 3: core servant assigned
+ *                 to one of the 5 Vital Organs).
+ * Key Dependencies: Synced with Spatie Permission base roles (`participant`, `part`, `vital`).
  */
 
 namespace App\Enums;
 
 enum UserTier: string
 {
+    case Participant = 'participant';
     case Part = 'part';
     case Vital = 'vital';
 
@@ -22,6 +24,7 @@ enum UserTier: string
     public function label(): string
     {
         return match ($this) {
+            self::Participant => 'Participant',
             self::Part => 'Part',
             self::Vital => 'Vital',
         };
@@ -33,6 +36,7 @@ enum UserTier: string
     public function shortLabel(): string
     {
         return match ($this) {
+            self::Participant => 'PARTICIPANT',
             self::Part => 'PART',
             self::Vital => 'VITAL',
         };
@@ -44,8 +48,9 @@ enum UserTier: string
     public function description(): string
     {
         return match ($this) {
-            self::Part => 'Cell member actively participating in fellowship and spiritual growth within the Journey of Belonging.',
-            self::Vital => 'Core servant actively stewarding one of the 5 Vital Organs to sustain and grow the cell community.',
+            self::Participant => 'Tamu atau anggota baru yang hadir dalam acara komsel dan mulai mengenal komunitas.',
+            self::Part => 'Anggota komsel yang aktif bertumbuh dan terlibat dalam persekutuan mingguan.',
+            self::Vital => 'Pelayan inti yang merawat salah satu dari 5 Vital Organs untuk membangun komunitas.',
         };
     }
 
@@ -58,11 +63,12 @@ enum UserTier: string
     }
 
     /**
-     * Calm Editorial Neutral surface hex code (`#F1F5F9` Slate for Part, `#EEF2FF` Soft Indigo for Vital).
+     * Calm Editorial Neutral surface hex code.
      */
     public function surfaceHex(): string
     {
         return match ($this) {
+            self::Participant => '#F8FAFC',
             self::Part => '#F1F5F9',
             self::Vital => '#EEF2FF',
         };

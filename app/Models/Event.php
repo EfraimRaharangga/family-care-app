@@ -3,22 +3,23 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Represents an FC Cell Event or Gathering.
- * Domain Context: Stewarded by Lungs (Event Team), Brain (Leader), and Nervous System (IT Team).
- *                 Connects the 90-minute run sheet (`EventRoster`), daily 4-digit PIN anonymous
- *                 feedback (`Feedback`), and member attendance (`EventAttendance`).
- * Key Dependencies: `BelongsToCell`, `EventType`, `EventStatus`.
+ * Purpose: Represents an FC Cell Event or Gathering in the Unified Event Hub.
+ * Domain Context: Stewarded by Brain (Leader) & Hands & Feet (Hospitality Team) with read/feedback
+ *                 access for other Vital organs and read-only published/completed view for Part.
+ *                 Connects dynamic `EventType`, `EventPhoto` gallery (max 4), `EventAttendance`,
+ *                 90-minute run sheet (`EventRoster`), and 4-digit PIN anonymous `Feedback`.
+ * Key Dependencies: `BelongsToCell`, `EventType`, `EventPhoto`, `EventStatus`, `EventAttendance`.
  */
 
 namespace App\Models;
 
 use App\Enums\EventStatus;
-use App\Enums\EventType;
 use App\Models\Concerns\BelongsToCell;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Event extends Model
 {
@@ -33,11 +34,14 @@ class Event extends Model
     protected $fillable = [
         'cell_id',
         'title',
-        'type',
+        'event_type_id',
         'status',
         'scheduled_at',
         'duration_minutes',
         'location',
+        'description',
+        'poster_path',
+        'gdrive_archive_url',
         'feedback_pin',
         'pin_expires_at',
         'notes',
@@ -53,7 +57,7 @@ class Event extends Model
     {
         return [
             'cell_id' => 'integer',
-            'type' => EventType::class,
+            'event_type_id' => 'integer',
             'status' => EventStatus::class,
             'scheduled_at' => 'datetime',
             'duration_minutes' => 'integer',
@@ -69,12 +73,53 @@ class Event extends Model
     {
         return ! empty($this->feedback_pin)
             && $this->pin_expires_at !== null
-            && $this->pin_expires_at->isFuture();
+            && $this->pin_expires_at->isFuture()
+            && $this->status->acceptsFeedback();
+    }
+
+    /**
+     * Resolve public URL for the uploaded poster, if any.
+     */
+    public function posterUrl(): ?string
+    {
+        if (empty($this->poster_path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->poster_path);
+    }
+
+    /**
+     * Dynamic event type label with safe fallback.
+     */
+    public function eventTypeName(): string
+    {
+        return $this->eventType?->name ?? 'Regular';
     }
 
     // =========================================================================
     // DOMAIN RELATIONSHIPS
     // =========================================================================
+
+    /**
+     * Dynamic event type category.
+     *
+     * @return BelongsTo<EventType, $this>
+     */
+    public function eventType(): BelongsTo
+    {
+        return $this->belongsTo(EventType::class, 'event_type_id');
+    }
+
+    /**
+     * Highlight gallery photos (maximum 4 per event).
+     *
+     * @return HasMany<EventPhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(EventPhoto::class)->orderBy('sort_order')->orderBy('id');
+    }
 
     /**
      * The Vital member who created this event.
@@ -117,7 +162,7 @@ class Event extends Model
     }
 
     /**
-     * Financial transactions associated with this event (e.g., offerings or consumption).
+     * Financial transactions associated with this event (Phase 2).
      *
      * @return HasMany<Transaction, $this>
      */

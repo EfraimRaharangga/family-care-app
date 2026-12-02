@@ -6,6 +6,14 @@
 
         <title inertia>{{ config('app.name', 'FC — Family Care') }}</title>
 
+        @if (! empty($ogMeta))
+            <meta property="og:type" content="website">
+            <meta property="og:title" content="{{ $ogMeta['title'] }}">
+            <meta property="og:description" content="{{ $ogMeta['description'] }}">
+            <meta property="og:image" content="{{ $ogMeta['image'] }}">
+            <meta property="og:url" content="{{ $ogMeta['url'] }}">
+        @endif
+
         <link rel="icon" type="image/png" href="/img/logoHM.png">
         <link rel="apple-touch-icon" href="/img/logoHM.png">
 

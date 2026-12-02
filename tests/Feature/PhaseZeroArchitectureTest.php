@@ -3,21 +3,21 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Pest PHP Feature Tests for Phase 0 Architecture, RBAC, Multi-Tenancy & Showcase Removal.
- * Domain Context: Verifies Enum casting on Eloquent models, `cell_id` tenant scoping,
- *                 Spatie Role/Permission assignments, 100% technical anonymity on `feedbacks`,
- *                 `SoftDeletes` + `LogsActivity` on `transactions`, and removal of `/design-system`.
+ * Purpose: Pest PHP Feature Tests for Core Architecture, RBAC, Multi-Tenancy & Anonymity.
+ * Domain Context: Verifies Enum casting & dynamic `EventType` relations, `cell_id` tenant scoping,
+ *                 Spatie Role/Permission assignments across 3 tiers, 100% technical anonymity on
+ *                 `feedbacks`, `SoftDeletes` + `LogsActivity` on `transactions`, and whitelist login.
  * Key Dependencies: `DatabaseSeeder`, `LedgerBalanceService`, `GenerateEventPinAction`.
  */
 
 use App\Actions\GenerateEventPinAction;
 use App\Enums\EventStatus;
-use App\Enums\EventType;
 use App\Enums\FundType;
 use App\Enums\UserTier;
 use App\Enums\VitalOrgan;
 use App\Models\Cell;
 use App\Models\Event;
+use App\Models\EventType;
 use App\Models\FinanceFund;
 use App\Models\Scopes\CellScope;
 use App\Models\Transaction;
@@ -25,13 +25,15 @@ use App\Models\User;
 use App\Services\LedgerBalanceService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function (): void {
     CellScope::setCurrentCellId(null);
+    Storage::fake('public');
 });
 
-it('seeds FC cell, whitelisted members across Part and 5 Vital Organs, and 3 virtual funds', function (): void {
+it('seeds FC cell, 3-tier members across Participant, Part and 5 Vital Organs, dynamic event types, and 3 virtual funds', function (): void {
     $this->seed(DatabaseSeeder::class);
 
     $cell = Cell::query()->where('slug', 'fc-rnd')->first();
@@ -39,7 +41,11 @@ it('seeds FC cell, whitelisted members across Part and 5 Vital Organs, and 3 vir
         ->and($cell->name)->toBe('FC');
 
     $users = User::query()->forCell($cell->id)->get();
-    expect($users)->toHaveCount(10);
+    expect($users)->toHaveCount(15);
+
+    $eventTypes = EventType::query()->forCell($cell->id)->get();
+    expect($eventTypes)->toHaveCount(4)
+        ->and($eventTypes->pluck('name')->all())->toContain('Meet FC 5', 'Cerita Nabi-Nabi', 'Tend Maker', 'Regular');
 
     // Verify Enum casting on User model
     $brainUser = User::query()->where('email', 'brain@fcrnd.local')->firstOrFail();
@@ -159,7 +165,7 @@ it('blocks non-whitelisted users from logging in', function (): void {
     $this->assertGuest();
 });
 
-it('removes the Phase 0 showcase route (/design-system returns 404) and generates 4-digit numeric PINs', function (): void {
+it('removes the Phase 0 showcase route (/design-system returns 404) and links events to dynamic EventType', function (): void {
     $this->seed(DatabaseSeeder::class);
 
     $pinAction = app(GenerateEventPinAction::class);
@@ -170,7 +176,10 @@ it('removes the Phase 0 showcase route (/design-system returns 404) and generate
     $showcaseResponse = $this->get('/design-system');
     $showcaseResponse->assertNotFound();
 
-    $event = Event::query()->firstOrFail();
-    expect($event->type)->toBeInstanceOf(EventType::class)
-        ->and($event->status)->toBeIn([EventStatus::Completed, EventStatus::Ongoing, EventStatus::Upcoming]);
+    $event = Event::withoutGlobalScope(CellScope::class)->with([
+        'eventType' => static fn ($q) => $q->withoutGlobalScope(CellScope::class),
+    ])->firstOrFail();
+
+    expect($event->eventType)->toBeInstanceOf(EventType::class)
+        ->and($event->status)->toBeIn([EventStatus::Completed, EventStatus::Published, EventStatus::Draft]);
 });

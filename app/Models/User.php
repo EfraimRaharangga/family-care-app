@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Purpose: Represents an FC Cell Member or Vital Core Servant.
- * Domain Context: Models the "Journey of Belonging" (`UserTier`: Part vs. Vital) and the
- *                 5 "Vital Organs" (`VitalOrgan`: Brain, Lungs, Hands & Feet, Vascular System,
- *                 Nervous System) alongside Whitelist access (`is_whitelisted`).
+ * Purpose: Represents an FC Member across all 3 Journey of Belonging tiers (`Participant`, `Part`, `Vital`).
+ * Domain Context: Models `Participant` (guests/newcomers tracked in attendance without required login),
+ *                 `Part` (active cell members), and `Vital` (core servants assigned to one of the
+ *                 5 Vital Organs) alongside Whitelist access (`is_whitelisted`) and `joined_at`.
  * Key Dependencies: `Spatie\Permission\Traits\HasRoles`, `App\Enums\UserTier`, `App\Enums\VitalOrgan`.
  */
 
@@ -14,6 +14,7 @@ namespace App\Models;
 
 use App\Enums\UserTier;
 use App\Enums\VitalOrgan;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,9 +39,11 @@ class User extends Authenticatable
         'cell_id',
         'name',
         'email',
+        'google_id',
         'avatar',
         'phone',
         'birth_date',
+        'joined_at',
         'tier',
         'vital_organ',
         'is_whitelisted',
@@ -69,6 +72,7 @@ class User extends Authenticatable
         return [
             'cell_id' => 'integer',
             'birth_date' => 'date',
+            'joined_at' => 'date',
             'tier' => UserTier::class,
             'vital_organ' => VitalOrgan::class,
             'is_whitelisted' => 'boolean',
@@ -156,6 +160,47 @@ class User extends Authenticatable
      */
     public function canAuthenticateViaWhitelist(): bool
     {
-        return $this->is_whitelisted && $this->is_active;
+        return $this->is_whitelisted
+            && $this->is_active
+            && ! empty($this->email);
+    }
+
+    /**
+     * Effective join date (`joined_at` falling back to `created_at`) for attendance eligibility & 14-day grace period.
+     */
+    public function effectiveJoinedAt(): CarbonInterface
+    {
+        return $this->joined_at ?? $this->created_at ?? now();
+    }
+
+    /**
+     * Whether this user belongs to the Vital tier.
+     */
+    public function isVital(): bool
+    {
+        return $this->tier === UserTier::Vital;
+    }
+
+    /**
+     * Whether this user can manage Events, Event Types, and Attendance Check-in (`Brain` & `Hands & Feet`).
+     */
+    public function canManageEventsAndAttendance(): bool
+    {
+        return $this->isVital() && in_array($this->vital_organ, [
+            VitalOrgan::Brain,
+            VitalOrgan::HandsAndFeet,
+        ], true);
+    }
+
+    /**
+     * Whether this user can manage Member Directory (`/members`: `Brain`, `Hands & Feet`, `Nervous System`).
+     */
+    public function canManageMembers(): bool
+    {
+        return $this->isVital() && in_array($this->vital_organ, [
+            VitalOrgan::Brain,
+            VitalOrgan::HandsAndFeet,
+            VitalOrgan::NervousSystem,
+        ], true);
     }
 }
